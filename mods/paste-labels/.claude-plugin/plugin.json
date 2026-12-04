@@ -1,0 +1,8 @@
+{
+  "name": "paste-labels",
+  "version": "1.0.0",
+  "description": "Shows long pastes in the prompt box as a short label with their first words, instead of [Pasted text #N +L lines]",
+  "author": { "name": "Matt Morgan" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
