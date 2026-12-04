@@ -1,0 +1,1 @@
+{ "name": "budget", "version": "0.1.0", "description": "Usage budgets: notes at 5h/7d thresholds, auto-resume after the 5h reset, hard 7d stop." }
