@@ -182,6 +182,13 @@ function report(args) {
   // Wall-clock time: where projects overlap, each active project gets an equal share (--raw: full time each).
   const raw = args.includes('--raw');
   const cuts = [...new Set(blocks.flatMap(([s, e]) => [s, e]))].sort((a, b) => a - b);
+  // Also cut at local midnights so time after 12 AM goes to the new day, not the day the block started.
+  if (cuts.length) {
+    const m = new Date(cuts[0]); m.setHours(24, 0, 0, 0);
+    const end = cuts[cuts.length - 1];
+    for (; +m < end; m.setDate(m.getDate() + 1)) cuts.push(+m);
+    cuts.sort((a, b) => a - b);
+  }
   for (let i = 0; i + 1 < cuts.length; i++) {
     const [a, b] = [cuts[i], cuts[i + 1]];
     const active = new Set(blocks.filter(([s, e]) => s <= a && e >= b).map(x => x[2]));
