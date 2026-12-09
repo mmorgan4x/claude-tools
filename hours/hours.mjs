@@ -56,7 +56,10 @@ function readJsonl(f) {
   });
 }
 
-const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const calDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Workdays run DAY_START_HOUR to DAY_START_HOUR local time, so all-night work counts for the evening it started.
+const DAY_START_HOUR = 6;
+const dayKey = d => calDay(new Date(+d - DAY_START_HOUR * 3600000));
 
 function parseDuration(s) {
   const m = /^(?:(\d+(?:\.\d+)?)h)?(?:(\d+)m)?$/i.exec(s || '');
@@ -65,8 +68,8 @@ function parseDuration(s) {
 }
 
 function range(name) {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const now = new Date(Date.now() - DAY_START_HOUR * 3600000);
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), DAY_START_HOUR);
   const monday = new Date(start); monday.setDate(start.getDate() - ((start.getDay() + 6) % 7));
   switch (name) {
     case 'today': return [start, null];
@@ -106,7 +109,7 @@ function list(args) {
   for (const e of readJsonl(LOG)) {
     const t = new Date(e.t);
     if (t < from || (to && t >= to) || (only && e.project !== only) || !e.prompt) continue;
-    const time = `${dayKey(t)} ${t.toTimeString().slice(0, 5)}`;
+    const time = `${calDay(t)} ${t.toTimeString().slice(0, 5)}`;
     console.log(`${time}  ${(e.session || '').slice(0, 8)}  ${e.project}  ${e.prompt.replace(/\s+/g, ' ').slice(0, 80)}`);
   }
 }
@@ -182,9 +185,10 @@ function report(args) {
   // Wall-clock time: where projects overlap, each active project gets an equal share (--raw: full time each).
   const raw = args.includes('--raw');
   const cuts = [...new Set(blocks.flatMap(([s, e]) => [s, e]))].sort((a, b) => a - b);
-  // Also cut at local midnights so time after 12 AM goes to the new day, not the day the block started.
+  // Also cut at each workday boundary so time after it goes to the new day, not the day the block started.
   if (cuts.length) {
-    const m = new Date(cuts[0]); m.setHours(24, 0, 0, 0);
+    const m = new Date(cuts[0]); m.setHours(DAY_START_HOUR, 0, 0, 0);
+    if (+m <= cuts[0]) m.setDate(m.getDate() + 1);
     const end = cuts[cuts.length - 1];
     for (; +m < end; m.setDate(m.getDate() + 1)) cuts.push(+m);
     cuts.sort((a, b) => a - b);
@@ -199,7 +203,7 @@ function report(args) {
   }
   for (const m of readJsonl(MANUAL)) {
     const [y, mo, d] = m.date.split('-').map(Number);
-    if (!inRange(new Date(y, mo - 1, d)) || (only && m.project !== only)) continue;
+    if (!inRange(new Date(y, mo - 1, d, DAY_START_HOUR)) || (only && m.project !== only)) continue;
     const b = bucket(m.project, m.date);
     b.manual += m.minutes;
     if (m.note) b.notes.push(m.note);

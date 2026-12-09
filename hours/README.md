@@ -26,7 +26,7 @@ Written by `hours.mjs` from Claude Code hooks (global `~/.claude/settings.json`)
 
 ## How totals are computed
 
-Events per project are sorted; a gap over 10 minutes ends a work block; each block counts (last - first) + 5 minutes. Where blocks of different projects overlap, the overlapping minutes are split equally between them, so totals equal wall-clock time (`--raw` gives each project the full time). Manual minutes are added on top. Tool events keep long Claude turns from being split into separate blocks.
+Events per project are sorted; a gap over 10 minutes ends a work block; each block counts (last - first) + 5 minutes. Where blocks of different projects overlap, the overlapping minutes are split equally between them, so totals equal wall-clock time (`--raw` gives each project the full time). Manual minutes are added on top. Days run 6 AM to 6 AM local time (`DAY_START_HOUR` in hours.mjs): work after midnight counts for the previous day, and blocks are split at 6 AM. Tool events keep long Claude turns from being split into separate blocks.
 
 ## Analysis tips
 
