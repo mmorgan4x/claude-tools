@@ -23,4 +23,7 @@ test('tool rows are hidden; ctrl+o and questions are not', async ($, on) => {
   expect(await isDrawn($, 'ToolGroup', group)).toBe(false)
   expect(await isDrawn($, 'ToolProgress', { tool_use_id: 'r1', kind: 'background_hint' })).toBe(false)
   expect(await isDrawn($, 'ToolGroup', { ...group, isExpanded: true })).toBe(true)
+  const message = (kind: string) => ({ text: 'hi', origin: { kind }, isExpanded: false })
+  expect(await isDrawn($, 'UserMessage', message('task-notification'))).toBe(false)
+  expect(await isDrawn($, 'UserMessage', message('composer'))).toBe(true)
 })

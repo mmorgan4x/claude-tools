@@ -27,4 +27,11 @@ export const register: Register = on => {
     const { Box } = $.ui.resolve(e)
     return <Box />
   })
+
+  // "Background command ... completed" notices.
+  on('ui.render', { component: 'UserMessage', props: { origin: { kind: 'task-notification' } } }, ($, e, next) => {
+    if (!isHiding || e.props.isExpanded) return next(e)
+    const { Box } = $.ui.resolve(e)
+    return <Box />
+  })
 }
