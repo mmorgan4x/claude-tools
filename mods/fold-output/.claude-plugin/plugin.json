@@ -1,0 +1,1 @@
+{ "name": "fold-output", "version": "0.1.0", "description": "Hide coding details: tool output and diffs fold to one clickable line, shell commands show their description.", "types": "./types/index.d.ts" }
