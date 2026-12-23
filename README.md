@@ -2,6 +2,20 @@
 
 Claude Code skills, mods and helper tools for this machine. Code only: logs and data stay in `C:/Users/mmorg/OneDrive/claude/<tool>/` (backed up).
 
+## Install a mod
+
+Type the line for the one you want at the Claude Code prompt:
+
+| Mod | What it does | Install |
+|---|---|---|
+| [replies-only](mods/replies-only) | Shows only Claude's replies; tool calls, output and diffs are hidden. `/details` toggles. | `/plugin install replies-only --marketplace mmorgan4x/claude-tools` |
+| [paste-labels](mods/paste-labels) | Labels long pastes with their first words (Windows only). | `/plugin install paste-labels --marketplace mmorgan4x/claude-tools` |
+| [self-compact](mods/self-compact) | Lets Claude compact its own conversation, then continue. | `/plugin install self-compact --marketplace mmorgan4x/claude-tools` |
+
+From a shell, use `claude plugin install <mod> --marketplace mmorgan4x/claude-tools`. The other tools here have paths for my machine in them, so they need editing before they work elsewhere.
+
+## Everything here
+
 | Folder | What | Wired up by |
 |---|---|---|
 | [skills](skills) | budget, clip, idea, ultrathink, usage-history | junctions `~/.claude/skills/<name>` → here |
