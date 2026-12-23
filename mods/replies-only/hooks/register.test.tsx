@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 const base = { tool_use_id: 'r1', tool: 'Bash', input: { command: 'ls' }, output: { stdout: 'x', stderr: '', interrupted: false }, isRunning: false, isErrored: false, isInterrupted: false }
 const group = { calls: [], isActive: false, isExpanded: false }
 const isDrawn = async ($: any, component: string, props: object) => {
-  const ui = await $.ui.mount({ plugin: 'fold-output', surface: 'terminal', component, requestId: 'r1', props })
+  const ui = await $.ui.mount({ plugin: 'replies-only', surface: 'terminal', component, requestId: 'r1', props })
   const hit = await ui.find({ type: 'Text', text: /engine/ })
   await ui.unmount()
   return !!hit
