@@ -21,9 +21,9 @@ export const register: Register = on => {
     return { text: isHiding ? 'Tool calls hidden.' : 'Tool calls shown.' }
   })
 
-  on('ui.render', { component: ['ToolUse', 'ToolResult', 'ToolGroup'] }, ($, e, next) => {
+  on('ui.render', { component: ['ToolUse', 'ToolResult', 'ToolGroup', 'ToolProgress'] }, ($, e, next) => {
     const tool = 'tool' in e.props ? e.props.tool : ''
-    if (!isHiding || e.props.isExpanded || ALWAYS_SHOWN.has(tool)) return next(e)
+    if (!isHiding || ('isExpanded' in e.props && e.props.isExpanded) || ALWAYS_SHOWN.has(tool)) return next(e)
     const { Box } = $.ui.resolve(e)
     return <Box />
   })

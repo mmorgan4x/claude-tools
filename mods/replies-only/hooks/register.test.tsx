@@ -21,5 +21,6 @@ test('tool rows are hidden; ctrl+o and questions are not', async ($, on) => {
     expect(await isDrawn($, c, { ...base, tool: 'AskUserQuestion' })).toBe(true)
   }
   expect(await isDrawn($, 'ToolGroup', group)).toBe(false)
+  expect(await isDrawn($, 'ToolProgress', { tool_use_id: 'r1', kind: 'background_hint' })).toBe(false)
   expect(await isDrawn($, 'ToolGroup', { ...group, isExpanded: true })).toBe(true)
 })
