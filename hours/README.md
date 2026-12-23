@@ -1,6 +1,6 @@
 # Hour tracking data
 
-Written by `hours.mjs` from Claude Code hooks (global `~/.claude/settings.json`). Code lives here (C:/git/claude-tools/hours); data (`log.jsonl`, `manual.jsonl`) lives in `C:/Users/mmorg/OneDrive/claude/hours` (backed up). Hooks call the shim `~/.claude/hours/hours.mjs`, which imports this script. Nothing leaves the machine.
+Written by `hours.mjs` from Claude Code hooks (SessionStart, UserPromptSubmit, PostToolUse, Stop, SessionEnd: `hours.mjs --log`). Data (`hours/log.jsonl`, `hours/manual.jsonl`) lives in the data folder (see the [main README](../README.md)). Nothing leaves the machine.
 
 ## log.jsonl (one JSON object per line, appended by hooks)
 
@@ -36,6 +36,5 @@ Events per project are sorted; a gap over 10 minutes ends a work block; each blo
 
 ## Charts (charts/)
 
-Snapshot timeline pages (sessions as swim lanes: Claude working / your turn counted / idle dropped, plus a projects-at-once strip). Not live; regenerate and republish to update.
-- All sessions: `node charts/gen.mjs log.jsonl data.js`, then put data.js into `template.html` at `/*DATA*/`. Published: https://claude.ai/artifact/2jf3DMPmgEogC63mBot2mw
-- Amazon shopping only: `charts/gen-amazon.mjs` + `template-amazon.html` (session list hard-coded in the script). Published: https://claude.ai/artifact/DVRRZQtQVDpwLUXpVaK7Fz
+A snapshot timeline page (sessions as swim lanes: Claude working / your turn counted / idle dropped, plus a projects-at-once strip). Not live; regenerate and republish to update.
+- `node charts/gen.mjs log.jsonl data.js`, then put data.js into `template.html` at `/*DATA*/`.

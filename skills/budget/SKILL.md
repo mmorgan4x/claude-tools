@@ -5,7 +5,7 @@ description: Set a per-session Claude usage budget tied to the plan's 5-hour / 7
 
 # Usage budget
 
-A PostToolUse hook watches this session's budget file and, when a threshold is crossed, adds a `[usage budget] ...` note to your context (or hard-stops at the 7d limit). Numbers come from the status line, so they lag a little; that is fine. Script: `node C:/Users/mmorg/.claude/usage/budget.mjs` (`now`, `set`, `show`, `clear`, `wait`).
+The budget mod (or a PostToolUse hook when the mod isn't loaded) watches this session's budget file and, when a threshold is crossed, adds a `[usage budget] ...` note to your context (or hard-stops at the 7d limit). Script: `node ~/.claude/usage/budget.mjs` (`now`, `set`, `show`, `clear`, `wait`).
 
 ## Setting one
 
@@ -30,5 +30,5 @@ Example: "70% of 5h on research, last 30% on coding; if you hit the limit wait f
 
 - Work on the current phase; switch only when a `[usage budget]` note says so. Don't poll `now` yourself.
 - If the note says the budget mod resumes you: write progress notes and end your turn; don't run `wait`.
-- Pause note: finish the small step, write brief progress notes (what's done, what's next) in your reply, run `node C:/Users/mmorg/.claude/usage/budget.mjs wait` with the Bash tool's `run_in_background: true`, and end your turn. When it exits you are re-invoked: re-read your notes and continue with the next phase.
+- Any other pause note: finish the small step, write brief progress notes (what's done, what's next) in your reply, run `node ~/.claude/usage/budget.mjs wait` with the Bash tool's `run_in_background: true`, and end your turn. When it exits you are re-invoked: re-read your notes and continue with the next phase.
 - When the budget's last step is done, or the user says stop/clear, run `budget.mjs clear`.

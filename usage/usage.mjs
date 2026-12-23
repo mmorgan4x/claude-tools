@@ -5,16 +5,14 @@
 // Usage: node usage.mjs [days]      default 14
 //        node usage.mjs [days] --json
 import { readdirSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { CLAUDE_DIR, DATA_DIR, duration, JITTER_S, projectName } from '../lib/common.mjs';
 
-const LIMITS = 'C:/Users/mmorg/OneDrive/claude/usage/limits.jsonl'; // data in OneDrive (backed up)
-const PROJECTS = join(homedir(), '.claude', 'projects');
+const LIMITS = join(DATA_DIR, 'usage', 'limits.jsonl');
+const PROJECTS = join(CLAUDE_DIR, 'projects');
 const args = process.argv.slice(2);
 const DAYS = Number(args.find((a) => /^\d+$/.test(a))) || 14;
 const AS_JSON = args.includes('--json');
-const JITTER_S = 120;
 
 // "Weighted" = input-token equivalents at API price ratios: a rough proxy for what plan limits count.
 const W = { in: 1, cw5m: 1.25, cw1h: 2, read: 0.1, out: 5 };
@@ -37,20 +35,6 @@ const when = (s) =>
   new Date(s * 1000).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const r = (s, n) => String(s).padStart(n);
 const l = (s, n) => String(s).padEnd(n);
-
-function duration(secs) {
-  if (secs < 60) return '<1m';
-  const d = Math.floor(secs / 86400), h = Math.floor((secs % 86400) / 3600), m = Math.floor((secs % 3600) / 60);
-  if (d) return h ? `${d}d ${h}h` : `${d}d`;
-  if (h) return m ? `${h}h ${m}m` : `${h}h`;
-  return `${m}m`;
-}
-
-function projectName(cwd) {
-  if (!cwd) return '?';
-  const p = cwd.replace(/\\/g, '/');
-  return p.toLowerCase() === homedir().replace(/\\/g, '/').toLowerCase() ? '~' : basename(p);
-}
 
 // One record per API response. Transcripts repeat a message once per content block (and resumed
 // sessions copy old ones), so records are keyed by message id, keeping the most complete copy.
@@ -83,7 +67,7 @@ function loadMessages(sinceMs) {
       const rec = {
         ts,
         model: m.model.replace(/^claude-/, ''),
-        project: projectName(e.cwd),
+        project: projectName(e.cwd) || '?',
         session: e.sessionId,
         in: u.input_tokens || 0,
         cw,

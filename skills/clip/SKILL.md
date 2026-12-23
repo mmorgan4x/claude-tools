@@ -10,7 +10,7 @@ The user cannot paste images straight into this terminal, so this skill fetches 
 1. Run this with the PowerShell tool (it must be Windows PowerShell, which the tool already uses):
 
    ```
-   powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "C:\Users\mmorg\.claude\skills\clip\save-clipboard.ps1"
+   powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "$env:USERPROFILE\.claude\skills\clip\save-clipboard.ps1"
    ```
 
 2. Act on each output line:

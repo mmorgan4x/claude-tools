@@ -1,13 +1,15 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 // The budget mod's keep-going and resume, on a mocked clock. Files live in memory; prompt.submit is recorded.
-const DIR = 'C:/Users/mmorg/.claude/usage/budgets'
+const HOME = 'C:\\Users\\someone'
+const DIR = 'C:/Users/someone/.claude/usage/budgets'
 const SID = 'test-session'
 
 const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase()
 function world(on: any, budget: Record<string, unknown>, rateLimits: any[] = []) {
   const files = new Map<string, string>([[norm(`${DIR}/${SID}.json`), JSON.stringify(budget)]])
   const submitted: string[] = []
+  on('env.get', (_: any, e: any) => ({ value: e.name === 'USERPROFILE' ? HOME : undefined }))
   on('session.info', () => ({ value: { transcriptPath: `C:/x/${SID}.jsonl` } }))
   on('session.usage', () => ({ value: { startedAt: 0, rateLimits } }))
   on('fs.read', (_: any, e: any) => {

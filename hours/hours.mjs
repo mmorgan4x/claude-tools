@@ -8,8 +8,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { DATA_DIR } from '../lib/common.mjs';
 
-const DIR = 'C:/Users/mmorg/OneDrive/claude/hours'; // data lives in OneDrive (backed up); code in C:/git/claude-tools
+const DIR = path.join(DATA_DIR, 'hours');
 const LOG = path.join(DIR, 'log.jsonl');
 const MANUAL = path.join(DIR, 'manual.jsonl');
 const GAP_MIN = 10;  // gap that ends a work block
@@ -67,14 +68,16 @@ function parseDuration(s) {
   return Math.round((parseFloat(m[1] || 0) * 60) + parseInt(m[2] || 0, 10));
 }
 
-function range(name) {
+// [from, to) for the period named in args; this week by default.
+function range(args) {
+  const name = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--project');
   const now = new Date(Date.now() - DAY_START_HOUR * 3600000);
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), DAY_START_HOUR);
   const monday = new Date(start); monday.setDate(start.getDate() - ((start.getDay() + 6) % 7));
   switch (name) {
     case 'today': return [start, null];
     case 'lastweek': { const s = new Date(monday); s.setDate(s.getDate() - 7); return [s, monday]; }
-    case 'month': return [new Date(now.getFullYear(), now.getMonth(), 1), null];
+    case 'month': return [new Date(now.getFullYear(), now.getMonth(), 1, DAY_START_HOUR), null];
     case 'all': return [new Date(0), null];
     default: return [monday, null];
   }
@@ -104,7 +107,7 @@ async function log() {
 
 // Show prompts so time logged under the wrong project can be spotted.
 function list(args) {
-  const [from, to] = range(args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--project'));
+  const [from, to] = range(args);
   const only = opt(args, '--project');
   for (const e of readJsonl(LOG)) {
     const t = new Date(e.t);
@@ -156,7 +159,7 @@ function opt(args, name) {
 const fmt = m => { const r = Math.round(m); return `${Math.floor(r / 60)}h${String(r % 60).padStart(2, "0")}m`; };
 
 function report(args) {
-  const [from, to] = range(args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--project'));
+  const [from, to] = range(args);
   const only = opt(args, '--project');
   const inRange = d => d >= from && (!to || d < to);
 

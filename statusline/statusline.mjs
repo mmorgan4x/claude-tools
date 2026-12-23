@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// Claude Code status line: reads session JSON on stdin, prints up to two lines.
+// Claude Code status line: reads session JSON on stdin, prints up to three lines.
 // Layout and colours follow Paul Robello's statusline.sh, plus extras at the end of the status line.
 // Line 1: ❯ last user prompt
 // Line 2: 📁 path | 🌿 branch ✓/● ↑↓ | 🤖 model (effort) | 🧠 CR: context remaining | 📋 todos | 📊 5h / 7d
 //         | cache | 💰 cost | +added −removed | PR | 🌳 worktree          /rc (right edge)
 // Line 3: Session: name (centred) … claude --resume <session id> (right edge)
 import { execFileSync } from 'node:child_process';
-import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CLAUDE_DIR, duration, readJson } from '../lib/common.mjs';
 
 const GIT_TTL_MS = 5000;
 const CTX_WARN_LEFT = 25; // context remaining: yellow below this
@@ -47,14 +48,6 @@ const width = (s) =>
     0,
   );
 
-function duration(secs) {
-  if (secs < 60) return '<1m';
-  const d = Math.floor(secs / 86400), h = Math.floor((secs % 86400) / 3600), m = Math.floor((secs % 3600) / 60);
-  if (d) return h ? `${d}d ${h}h` : `${d}d`;
-  if (h) return m ? `${h}h ${m}m` : `${h}h`;
-  return `${m}m`;
-}
-
 function shortDir(dir) {
   const sep = dir.includes('\\') ? '\\' : '/';
   let p = dir.split(/[\\/]/).join(sep);
@@ -72,14 +65,6 @@ function shortDir(dir) {
 
 const cachePath = (kind, sessionId) =>
   join(tmpdir(), `claude-statusline-${kind}-${String(sessionId).replace(/[^\w-]/g, '')}.json`);
-
-function readJson(file) {
-  try {
-    return JSON.parse(readFileSync(file, 'utf8'));
-  } catch {
-    return null;
-  }
-}
 
 // One `git status` call, cached per session: the script runs on every UI event.
 function gitInfo(dir, sessionId) {
@@ -242,7 +227,7 @@ function sessionName(transcript, sessionId) {
 
 // Pending + in-progress items from the session's todo list (legacy store) or task list.
 function openTodos(sessionId) {
-  const root = join(homedir(), '.claude');
+  const root = CLAUDE_DIR;
   let items = [];
   try {
     const dir = join(root, 'todos');
@@ -272,7 +257,7 @@ function rgbParams(colour) {
 
 // SGR parameters Claude Code's chat uses for user messages in the active custom theme; null without one.
 function userMessageStyle() {
-  const root = join(homedir(), '.claude');
+  const root = CLAUDE_DIR;
   const theme = readJson(join(root, 'settings.json'))?.theme;
   if (typeof theme !== 'string' || !theme.startsWith('custom:')) return null;
   const def = readJson(join(root, 'themes', `${theme.slice('custom:'.length)}.json`));
@@ -287,7 +272,7 @@ function userMessageStyle() {
 function remoteControlUrl(sessionId) {
   let latest = null;
   try {
-    const dir = join(homedir(), '.claude', 'sessions');
+    const dir = join(CLAUDE_DIR, 'sessions');
     for (const f of readdirSync(dir)) {
       if (!f.endsWith('.json')) continue;
       const session = readJson(join(dir, f));
@@ -439,8 +424,8 @@ if (process.argv.includes('--record-prompt')) {
   } catch (err) {
     console.log(`statusline error: ${err.message}`);
   }
-  // Plan-usage history (5h / 7d %), logged to OneDrive; see C:/git/claude-tools/usage/README.md.
+  // Plan-usage history (5h / 7d %), logged for usage.mjs and budget.mjs; see ../usage/README.md.
   try {
-    (await import('file:///C:/git/claude-tools/usage/record.mjs')).record(data);
+    (await import('../usage/record.mjs')).record(data);
   } catch {}
 }

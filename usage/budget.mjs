@@ -7,33 +7,16 @@
 //   budget.mjs wait             sleep until the 5h window resets (run in the background)
 //   budget.mjs hook             PostToolUse hook; reads hook JSON on stdin
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { CLAUDE_DIR, duration, JITTER_S, readJson } from '../lib/common.mjs';
 
-const HOME = join(homedir(), '.claude', 'usage');
+const HOME = join(CLAUDE_DIR, 'usage');
 const STATE = join(HOME, 'current.json'); // written by record.mjs
 const DIR = join(HOME, 'budgets');
-const JITTER_S = 120;
 const DEFAULTS = { stop7d: null, pause5h: 95, steps: [] };
 
 const fileFor = (sid) => join(DIR, `${String(sid).replace(/[^\w-]/g, '')}.json`);
-const readJson = (f) => {
-  try {
-    return JSON.parse(readFileSync(f, 'utf8'));
-  } catch {
-    return null;
-  }
-};
 const nowS = () => Date.now() / 1000;
-
-function duration(secs) {
-  secs = Math.max(0, Math.round(secs));
-  if (secs < 60) return '<1m';
-  const d = Math.floor(secs / 86400), h = Math.floor((secs % 86400) / 3600), m = Math.floor((secs % 3600) / 60);
-  if (d) return h ? `${d}d ${h}h` : `${d}d`;
-  if (h) return m ? `${h}h ${m}m` : `${h}h`;
-  return `${m}m`;
-}
 
 // Latest values per window. A window whose reset time has passed counts as 0%.
 function current() {
@@ -104,7 +87,7 @@ function hook(input) {
     b.pausedCycle = cycle;
     notes.push(
       `5h limit nearly used: finish the current small step, note progress, then run ` +
-        `\`node C:/Users/mmorg/.claude/usage/budget.mjs wait\` with run_in_background and end your turn; ` +
+        `\`node ~/.claude/usage/budget.mjs wait\` with run_in_background and end your turn; ` +
         `you are resumed when the window resets (in ${duration(c.five.reset - nowS())}).`,
     );
   }

@@ -19,13 +19,13 @@ type Budget = {
 }
 type Win = { pct: number; reset?: number }
 
-const DIR = 'C:/Users/mmorg/.claude/usage/budgets'
 const JITTER_S = 120
 export const NUDGE_MS = 20_000 // after a turn ends: time for the person to start typing, else continue
 const RETRY_MS = 15_000
 const MAX_EMPTY = 2 // nudged turns in a row with no tool calls (blocked on the person): stop nudging
 
 let sid: string | undefined
+let dir = '' // ~/.claude/usage/budgets, set with sid
 let five: Win | undefined
 let seven: Win | undefined
 let timer: { kind: 'resume' | 'nudge'; at: number; cancel: () => void } | undefined
@@ -49,6 +49,8 @@ const nowMs = async ($: any): Promise<number> => { try { return await $.clock.no
 async function sessionId($: any): Promise<string | undefined> {
   if (sid) return sid
   try {
+    const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
+    dir = `${String(home).replace(/\\/g, '/')}/.claude/usage/budgets`
     const { transcriptPath } = await $.session.info()
     sid = String(transcriptPath).split(/[\\/]/).pop()?.replace(/\.jsonl$/, '').replace(/[^\w-]/g, '')
   } catch {}
@@ -57,14 +59,14 @@ async function sessionId($: any): Promise<string | undefined> {
 async function load($: any): Promise<Budget | undefined> {
   const id = await sessionId($)
   if (!id) return undefined
-  try { return JSON.parse(String(await $.fs.read(`${DIR}/${id}.json`))) } catch { return undefined }
+  try { return JSON.parse(String(await $.fs.read(`${dir}/${id}.json`))) } catch { return undefined }
 }
-const save = async ($: any, b: Budget) => { try { await $.fs.write(`${DIR}/${sid}.json`, JSON.stringify(b, null, 1)) } catch {} }
+const save = async ($: any, b: Budget) => { try { await $.fs.write(`${dir}/${sid}.json`, JSON.stringify(b, null, 1)) } catch {} }
 async function log($: any, line: string) {
   const t = new Date(await nowMs($)).toISOString().slice(11, 19)
   logLines.push(`${t} ${line}`)
   if (logLines.length > 60) logLines.splice(0, logLines.length - 60)
-  if (sid) { try { await $.fs.write(`${DIR}/${sid}.mod.log`, logLines.join('\n') + '\n') } catch {} }
+  if (sid) { try { await $.fs.write(`${dir}/${sid}.mod.log`, logLines.join('\n') + '\n') } catch {} }
 }
 
 function read(limits: { kind: string; percentUsed: number; resetsAt?: string }[]) {
