@@ -1,10 +1,7 @@
-export type Opened = string[]
+export type IsFolding = boolean
 
 declare module 'claude-code' {
   interface PluginState {
-    'fold-output': {
-      isFolding: boolean
-      opened: Shaped<Opened>
-    }
+    'fold-output': { isFolding: IsFolding }
   }
 }

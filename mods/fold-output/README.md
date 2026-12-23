@@ -1,8 +1,6 @@
 # fold-output mod
 
-Hides coding details in the terminal.
+Shows only Claude's replies in the terminal: tool calls, their output and diffs (errors too) are not drawn.
 
-- Tool output and diffs (including files a shell command changed) fold to `▸ show (2 lines, +2 −1)`; click to open.
-- Shell rows show the command's description instead of the command.
-- Errors and questions stay visible. ctrl+o shows everything; `/fold` turns folding on or off for the session.
-- Off in Oxide, whose Claude Chat extension has its own copy ("Terminal look"). Both come from the older `app-look` mod.
+- Questions, plans and sent files stay visible. ctrl+o shows everything; `/fold` turns hiding off or on for the session.
+- Off in Oxide, whose Claude Chat extension has its own version ("Terminal look").
