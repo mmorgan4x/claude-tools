@@ -5,7 +5,8 @@
 #   - MEMORY:  free RAM below -MinFreeMB -> kills the same matching process trees.
 #   - NETWORK: no internet for -NetDownMinutes -> waits; exits with "NETWORK RESTORED" once it is back
 #              so the job can be resumed.
-#   - DONE:    the process with -JobPid has exited (job finished) -> cleans up leftover matching processes.
+#   - DONE:    the process with -JobPid has exited, or the -ProgressPath file ends in a DONE line
+#              unchanged for -DoneGraceMinutes (job finished) -> cleans up leftover matching processes.
 # Example:
 #   powershell -File watchdog.ps1 -Match "enrich-cache" -ProgressPath "$env:TEMP\enrich-cache" -JobPid 1234
 param(
@@ -15,7 +16,9 @@ param(
   [int]$StaleMinutes = 15,
   [int]$MinFreeMB = 1500,
   [int]$NetDownMinutes = 3,
-  [int]$MaxHours = 12
+  [int]$MaxHours = 12,
+  [string]$DoneMatch = "^\s*DONE\b",              # last line of a -ProgressPath file that means "finished"
+  [int]$DoneGraceMinutes = 5                       # ...and unchanged this long (multi-part jobs write DONE per part)
 )
 $log = Join-Path $PSScriptRoot "watchdog.log"
 function Say($m) { $line = "$(Get-Date -Format s) $m"; Add-Content $log $line; Write-Output $line }
@@ -37,6 +40,17 @@ while ((Get-Date) -lt $deadline) {
     $left = @(MatchingProcs)
     if ($left.Count) { KillMatching "DONE: job $JobPid exited, cleaning leftovers" } else { Say "DONE: job $JobPid exited, nothing left running" }
     exit 0
+  }
+
+  # Worker finished but -JobPid pointed at a launcher that stays alive (2026-12-24: watchdogs outlived
+  # their workers by 30+ min): a progress FILE whose last line says DONE, unchanged for the grace time.
+  if ($DoneMatch -and $ProgressPath -and (Test-Path $ProgressPath -PathType Leaf)) {
+    $item = Get-Item $ProgressPath
+    if (((Get-Date) - $item.LastWriteTime).TotalMinutes -ge $DoneGraceMinutes -and ((Get-Content $ProgressPath -Tail 1) -match $DoneMatch)) {
+      $left = @(MatchingProcs)
+      if ($left.Count) { KillMatching "DONE: progress log says done, cleaning leftovers" } else { Say "DONE: progress log says done" }
+      exit 0
+    }
   }
 
   # A failed WMI read (e.g. "Shutting down" when the system is overloaded) used to count as 0 MB free and
