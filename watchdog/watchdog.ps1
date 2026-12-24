@@ -39,8 +39,14 @@ while ((Get-Date) -lt $deadline) {
     exit 0
   }
 
-  $freeMB = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)
-  if ($freeMB -lt $MinFreeMB) { KillMatching "MEMORY: only $freeMB MB free"; exit 2 }
+  # A failed WMI read (e.g. "Shutting down" when the system is overloaded) used to count as 0 MB free and
+  # killed healthy jobs (2026-12-24). Read free RAM straight from the OS counter; skip the check if it fails.
+  $freeMB = $null
+  try { $freeMB = [math]::Round((Get-Counter '\Memory\Available MBytes' -ErrorAction Stop).CounterSamples[0].CookedValue) } catch {
+    try { $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop; if ($os.FreePhysicalMemory) { $freeMB = [math]::Round($os.FreePhysicalMemory / 1024) } } catch {}
+  }
+  if ($null -eq $freeMB) { Say "free RAM unreadable this minute, memory check skipped" }
+  elseif ($freeMB -lt $MinFreeMB) { KillMatching "MEMORY: only $freeMB MB free"; exit 2 }
 
   if ($ProgressPath -and (Test-Path $ProgressPath)) {
     $newest = Get-ChildItem $ProgressPath -Recurse -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
