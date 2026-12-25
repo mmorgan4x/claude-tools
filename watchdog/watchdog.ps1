@@ -18,7 +18,7 @@ param(
   [int]$NetDownMinutes = 3,
   [int]$MaxHours = 12,
   [string]$DoneMatch = "^\s*DONE\b",              # last line of a -ProgressPath file that means "finished"
-  [int]$DoneGraceMinutes = 5,                      # ...and unchanged this long (multi-part jobs write DONE per part),
+  [int]$DoneGraceMinutes = 5,                      # ...and unchanged this long (multi-part jobs write DONE per part)
   [switch]$StayOnNetRestore                         # keep watching after an outage instead of exiting (job retries by itself)
 )
 $log = Join-Path $PSScriptRoot "watchdog.log"
