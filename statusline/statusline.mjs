@@ -6,12 +6,21 @@
 //         | cache | 💰 cost | +added −removed | PR | 🌳 worktree          /rc (right edge)
 // Line 3: Session: name (centred) … claude --resume <session id> (right edge)
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { closeSync, openSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CLAUDE_DIR, duration, readJson } from '../lib/common.mjs';
 
+// Claude Code reruns this every refreshInterval (2 s) and kills a run still going with `taskkill /T /F`.
+// With many sessions open, slow or stuck runs piled up (129 at once on 2026-12-24), so every run
+// exits on its own: stdin is read for at most STDIN_MS and the whole script for at most HARD_EXIT_MS.
+const HARD_EXIT_MS = 3000;
+const STDIN_MS = 1000;
+setTimeout(() => process.exit(0), HARD_EXIT_MS).unref();
+
 const GIT_TTL_MS = 5000;
+const GIT_BUSY_MS = 3000; // another run is refreshing the git cache: show the old result meanwhile
 const CTX_WARN_LEFT = 25; // context remaining: yellow below this
 const CTX_CRIT_LEFT = 10; // red below this
 const RATE_CRIT_PCT = 80; // plan usage: red above this
@@ -66,11 +75,19 @@ function shortDir(dir) {
 const cachePath = (kind, sessionId) =>
   join(tmpdir(), `claude-statusline-${kind}-${String(sessionId).replace(/[^\w-]/g, '')}.json`);
 
-// One `git status` call, cached per session: the script runs on every UI event.
-function gitInfo(dir, sessionId) {
-  const cacheFile = cachePath('git', sessionId);
-  const cached = readJson(cacheFile);
-  if (cached && cached.dir === dir && Date.now() - cached.t < GIT_TTL_MS) return cached.info;
+// One `git status` call per folder every GIT_TTL_MS, shared by all sessions in that folder: the script runs
+// on every UI event, and git status on a big repo takes a second or more. While one run refreshes the cache,
+// the others show the previous result instead of starting their own git.
+function gitInfo(dir) {
+  const cacheFile = cachePath('git', createHash('md5').update(dir.toLowerCase()).digest('hex'));
+  let cached = readJson(cacheFile);
+  if (cached?.dir !== dir) cached = null;
+  const now = Date.now();
+  if (cached && now - cached.t < GIT_TTL_MS) return cached.info;
+  if (cached?.busy && now - cached.busy < GIT_BUSY_MS) return cached.info;
+  try {
+    writeFileSync(cacheFile, JSON.stringify({ dir, t: cached?.t ?? 0, info: cached?.info ?? null, busy: now }));
+  } catch {}
 
   let info = null;
   try {
@@ -90,7 +107,9 @@ function gitInfo(dir, sessionId) {
       } else if (line && !line.startsWith('#')) info.dirty++;
     }
     if (info.branch === '(detached)') info.branch = info.oid;
-  } catch {}
+  } catch {
+    info = cached?.info ?? null; // timed out or failed: keep the last good result
+  }
 
   try {
     writeFileSync(cacheFile, JSON.stringify({ dir, t: Date.now(), info }));
@@ -314,7 +333,7 @@ function render(data) {
 
   // Status line
   const dir = data.workspace?.current_dir || data.cwd || process.cwd();
-  const git = gitInfo(dir, data.session_id || 'default');
+  const git = gitInfo(dir);
   let gitText = '';
   if (git?.branch) {
     gitText = cyan(`🌿 ${git.branch} ${git.dirty ? '●' : '✓'}`);
@@ -410,12 +429,42 @@ function render(data) {
   return lines.join('\n');
 }
 
-let raw = '';
-for await (const chunk of process.stdin) raw += chunk;
-let data = {};
-try {
-  data = JSON.parse(raw);
-} catch {}
+// Session JSON on stdin. Stops at end of input, at the first complete JSON, or after STDIN_MS,
+// so a pipe that never closes can't keep the process alive.
+function readStdin() {
+  return new Promise((resolve) => {
+    let raw = '';
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      process.stdin.removeAllListeners('data');
+      process.stdin.pause();
+      process.stdin.unref?.();
+      let data = {};
+      try {
+        data = JSON.parse(raw);
+      } catch {}
+      resolve(data);
+    };
+    const timer = setTimeout(done, STDIN_MS);
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.trimEnd().endsWith('}')) {
+        try {
+          JSON.parse(raw);
+          done();
+        } catch {}
+      }
+    });
+    process.stdin.on('end', done);
+    process.stdin.on('error', done);
+  });
+}
+
+const data = await readStdin();
 if (process.argv.includes('--record-prompt')) {
   recordPrompt(data); // hook mode: stdout would be added to the prompt, so print nothing
 } else {

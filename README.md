@@ -22,7 +22,7 @@ Built for Windows 11 and Claude Code. Logs never go in the repo: they are writte
 |---|---|---|
 | [mods](mods) | the three above, plus budget (usage budgets with auto-resume; needs `usage/`) | `CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json`, or the install lines above |
 | [skills](skills) | budget, clip, idea, ultrathink, usage-history | links `~/.claude/skills/<name>` → here |
-| [statusline](statusline) | status line: folder, git, model, context, plan usage, last prompt, resume command | `statusLine` in settings, plus a UserPromptSubmit hook with `--record-prompt` |
+| [statusline](statusline) | status line: folder, git, model, context, plan usage, last prompt, resume command (README: exit guard) | `statusLine` in settings, plus a UserPromptSubmit hook with `--record-prompt` |
 | [usage](usage) | plan-limit log and report, budget CLI | status line writes the log; launchers `~/.claude/usage/*.mjs` |
 | [hours](hours) | hour tracking from hooks, with charts | hooks → launcher `~/.claude/hours/hours.mjs` |
 | [watchdog](watchdog) | kills stuck or RAM-hungry long jobs, flags network outages | run by Claude for long jobs |

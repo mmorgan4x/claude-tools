@@ -2,7 +2,7 @@
 // Appends to limits.jsonl when a plan-usage window (5h, 7d, ...) starts or its percentage rises.
 // Idle sessions keep redrawing with stale numbers, so within one window only increases are logged, except from a
 // session that just made an API call (its cost rose): then a drop is real (a reset or credit) and is logged too.
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFile, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLAUDE_DIR, DATA_DIR, JITTER_S, projectName, readJson } from '../lib/common.mjs';
 
@@ -61,5 +61,7 @@ export function record(data) {
   writeFileSync(STATE, JSON.stringify(state));
   if (!lines.length) return;
   mkdirSync(LOG_DIR, { recursive: true });
-  appendFileSync(join(LOG_DIR, 'limits.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  // Async: the log is in OneDrive, where a write can stall while the file syncs; a sync call would block the
+  // status line's exit timer.
+  appendFile(join(LOG_DIR, 'limits.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n') + '\n', () => {});
 }
