@@ -39,6 +39,7 @@ export function record(data) {
     const pct = Math.round(v.used_percentage * 10) / 10;
     const reset = v.resets_at ?? null;
     if (reset != null && reset <= now) continue; // window already over; number is stale
+    if (reset != null && reset > now + 8 * 86400) continue; // no real window ends > 8 days out: test input (2026-12-24 a test run's reset 1999999999 froze logging)
     const last = state[win];
     if (last && reset != null && last.reset != null) {
       if (reset < last.reset - JITTER_S) continue; // older window, from an idle session
