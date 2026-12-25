@@ -18,7 +18,8 @@ param(
   [int]$NetDownMinutes = 3,
   [int]$MaxHours = 12,
   [string]$DoneMatch = "^\s*DONE\b",              # last line of a -ProgressPath file that means "finished"
-  [int]$DoneGraceMinutes = 5                       # ...and unchanged this long (multi-part jobs write DONE per part)
+  [int]$DoneGraceMinutes = 5                       # ...and unchanged this long (multi-part jobs write DONE per part),
+  [switch]$StayOnNetRestore                         # keep watching after an outage instead of exiting (job retries by itself)
 )
 $log = Join-Path $PSScriptRoot "watchdog.log"
 function Say($m) { $line = "$(Get-Date -Format s) $m"; Add-Content $log $line; Write-Output $line }
@@ -69,7 +70,11 @@ while ((Get-Date) -lt $deadline) {
   }
 
   if (Online) {
-    if ($downSince) { Say "NETWORK RESTORED after $([int]((Get-Date) - $downSince).TotalMinutes) min"; exit 4 }
+    if ($downSince) {
+      Say "NETWORK RESTORED after $([int]((Get-Date) - $downSince).TotalMinutes) min"
+      if (-not $StayOnNetRestore) { exit 4 }
+      $downSince = $null; $script:warned = $false
+    }
   } else {
     if (-not $downSince) { $downSince = Get-Date; Say "network down, waiting" }
     elseif (((Get-Date) - $downSince).TotalMinutes -gt $NetDownMinutes -and -not $script:warned) { Say "NETWORK DOWN for $NetDownMinutes+ min (job may be failing fetches)"; $script:warned = $true }
