@@ -39,11 +39,6 @@ const bytes = (s: string) => {
   }
   return n
 }
-const ago = (ms: number) => {
-  const m = Math.round(ms / 60000)
-  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`
-}
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 
 // module state (restarts on hot reload; that's fine: it just re-baselines)
 let sid = ''
@@ -55,6 +50,7 @@ let sawOther = false // ever saw another window's heartbeat for this session
 let busy = false
 let lastTurnEnd = 0
 let ticking = false
+let lastKind = ''
 let me = ''
 let myStart = 0
 let guardDir = ''
@@ -112,7 +108,8 @@ async function scanTranscript($: any, now: number) {
 
 async function others($: any, now: number): Promise<number> {
   // write our heartbeat, then look for live ones that aren't ours
-  await $.fs.write(hbFile(), JSON.stringify({ t: now, started: myStart })).catch(() => {})
+  // kind/foreign/busy are for debugging: cat the file to see what this window shows
+  await $.fs.write(hbFile(), JSON.stringify({ t: now, started: myStart, kind: lastKind, foreign, busy })).catch(() => {})
   const entries = await $.fs.list(guardDir).catch(() => [])
   let oldest = 0
   for (const f of entries) {
@@ -150,6 +147,7 @@ async function tick($: any) {
     else if (otherStarted) next = { kind: 'twice', ...base }
     else if (foreign) next = { kind: sawOther ? 'closed' : 'offbranch', ...base }
 
+    lastKind = next?.kind ?? ''
     const cur = await read($, info)
     if (JSON.stringify(cur) !== JSON.stringify(next)) await update($, info, () => next)
   } finally {
@@ -193,16 +191,15 @@ export const register: Register = on => {
     if (!i || e.props.hasSurvey || (await read($, dismissed)) === keyOf(i)) return next(e)
 
     const { Box, Button, Text } = $.ui.resolve(e)
-    const resume = `claude --resume ${i.sessionId}`
-    const n = plural(i.foreign, 'new reply')
+    const n = `${i.foreign} ${i.foreign === 1 ? 'reply' : 'replies'}`
     const msg =
       i.kind === 'twice'
-        ? `⚠  This session is also open in another window (started ${clock(i.otherStarted)}): both write to it. /exit here, or restart with --fork-session`
+        ? `⚠  Also open in another window (since ${clock(i.otherStarted)})`
         : i.kind === 'both'
-          ? `⚠  Open in another window (started ${clock(i.otherStarted)}) AND it is ahead of you by ${n}: stop here to avoid diverging`
+          ? `⚠  Other window is ${n} ahead: stop here`
           : i.kind === 'closed'
-            ? `⚠  Off main branch: a closed window continued this session (${n}). /exit, then ${resume} to load them`
-            : `⚠  Off main branch: another window added ${n} after your last one (${ago(Date.now() - i.lastForeign)}). /exit, then ${resume}`
+            ? `⚠  Off main branch: a closed window added ${n}. /exit + --resume`
+            : `⚠  Off main branch: another window added ${n}. /exit + --resume`
     const color = i.kind === 'twice' || i.kind === 'both' ? 'error' : 'warning'
 
     return (
