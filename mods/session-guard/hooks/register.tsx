@@ -194,12 +194,12 @@ export const register: Register = on => {
     const n = `${i.foreign} ${i.foreign === 1 ? 'reply' : 'replies'}`
     const msg =
       i.kind === 'twice'
-        ? `⚠  Also open in another window (since ${clock(i.otherStarted)})`
+        ? `⚠  Session also open in another window (since ${clock(i.otherStarted)})`
         : i.kind === 'both'
-          ? `⚠  Other window is ${n} ahead: stop here`
+          ? `⚠  Session's other window is ${n} ahead: stop here`
           : i.kind === 'closed'
-            ? `⚠  Off main branch: a closed window added ${n}. /exit + --resume`
-            : `⚠  Off main branch: another window added ${n}. /exit + --resume`
+            ? `⚠  Session off main branch: a closed window added ${n}. /exit + --resume`
+            : `⚠  Session off main branch: another window added ${n}. /exit + --resume`
     const color = i.kind === 'twice' || i.kind === 'both' ? 'error' : 'warning'
 
     return (

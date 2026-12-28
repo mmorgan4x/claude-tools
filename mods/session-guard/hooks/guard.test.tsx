@@ -102,7 +102,7 @@ test('the band draws the warning on every surface', async ($, on) => {
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ plugin: 'session-guard', component: 'AbovePrompt', surface,
       props: { hasSurvey: false, isCollapsed: false, isWorking: false } } as any)
-    const t = await ui.find({ type: 'Text', text: /Also open in another window/ })
+    const t = await ui.find({ type: 'Text', text: /Session also open in another window/ })
     expect(t).toBeTruthy()
     await ui.unmount()
   }
