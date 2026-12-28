@@ -197,12 +197,12 @@ export const register: Register = on => {
     const n = plural(i.foreign, 'new reply')
     const msg =
       i.kind === 'twice'
-        ? `⚠ This session is also open in another window (started ${clock(i.otherStarted)}): both write to it. /exit here, or restart with --fork-session`
+        ? `⚠  This session is also open in another window (started ${clock(i.otherStarted)}): both write to it. /exit here, or restart with --fork-session`
         : i.kind === 'both'
-          ? `⚠ Open in another window (started ${clock(i.otherStarted)}) AND it is ahead of you by ${n}: stop here to avoid diverging`
+          ? `⚠  Open in another window (started ${clock(i.otherStarted)}) AND it is ahead of you by ${n}: stop here to avoid diverging`
           : i.kind === 'closed'
-            ? `⚠ Off main branch: a closed window continued this session (${n}). /exit, then ${resume} to load them`
-            : `⚠ Off main branch: another window added ${n} after your last one (${ago(Date.now() - i.lastForeign)}). /exit, then ${resume}`
+            ? `⚠  Off main branch: a closed window continued this session (${n}). /exit, then ${resume} to load them`
+            : `⚠  Off main branch: another window added ${n} after your last one (${ago(Date.now() - i.lastForeign)}). /exit, then ${resume}`
     const color = i.kind === 'twice' || i.kind === 'both' ? 'error' : 'warning'
 
     return (
