@@ -16,11 +16,12 @@ function world(on: any, clock: any) {
     if (e.path.replace(/\\/g, '/').toLowerCase() !== CFG) throw new Error('stat failed: ENOENT ' + e.path)
     return { value: { kind: 'file', size: 10, mtimeMs: mtime, isLink: false } }
   })
-  on('fs.read', () => ({ value: JSON.stringify({ oauthAccount: acct }) }))
+  let startup = false
+  on('fs.read', () => ({ value: JSON.stringify({ oauthAccount: acct, remoteControlAtStartup: startup }) }))
   on('ui.toast', (_: any, e: any) => { ran.push('toast:' + e.text); return { value: undefined } })
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('command.run', (_: any, e: any) => { ran.push(`${e.command}:${e.origin.kind}`); return { text: '' } })
-  return { ran, state, switchTo: (id: string) => { acct = { accountUuid: id, emailAddress: `${id}@x` }; mtime += 1 } }
+  return { ran, state, setStartup: (v: boolean) => { startup = v; mtime += 1 }, switchTo: (id: string) => { acct = { accountUuid: id, emailAddress: `${id}@x` }; mtime += 1 } }
 }
 
 test('reconnects Remote Control after the account changes, only if it was on', async ($, on) => {
@@ -38,5 +39,16 @@ test('reconnects Remote Control after the account changes, only if it was on', a
   await clock.advance(15_000)
   expect(w.ran.filter(r => r.endsWith(':plugin')).length).toBe(1)
   await clock.advance(15_000) // no repeat while the account stays put
+  expect(w.ran.filter(r => r.endsWith(':plugin')).length).toBe(1)
+})
+
+test('with remoteControlAtStartup every session reconnects', async ($, on) => {
+  const clock = mock.clock(on, { now: 0 })
+  const w = world(on, clock)
+  w.setStartup(true)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
+  await clock.advance(5_000)
+  w.switchTo('B')
+  await clock.advance(15_000)
   expect(w.ran.filter(r => r.endsWith(':plugin')).length).toBe(1)
 })

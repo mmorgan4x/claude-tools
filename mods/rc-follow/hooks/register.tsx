@@ -5,7 +5,8 @@ import type { Register } from 'claude-code'
 // logged-in account changes under it (cswap switch), Claude Code drops the
 // bridge. This re-runs /remote-control so the session reappears on the phone
 // under the new account. Cheap: one stat of ~/.claude.json every TICK_MS, a
-// parse only when it changed.
+// parse only when it changed. Sessions count as having Remote Control when you
+// ran /remote-control in them, or when remoteControlAtStartup is on.
 
 const TICK_MS = 5000
 const SETTLE_MS = 3000 // let the switch finish writing before reconnecting
@@ -17,6 +18,7 @@ let configFile = ''
 let lastMtime = 0
 let current = '' // accountUuid seen last
 let email = ''
+let atStartup = false // remoteControlAtStartup: every session starts Remote Control
 let busy = false
 
 async function findConfig($: any) {
@@ -38,7 +40,9 @@ async function readAccount($: any): Promise<string> {
   if (!st || st.mtimeMs === lastMtime) return current
   lastMtime = st.mtimeMs
   try {
-    const a = JSON.parse(await $.fs.read(configFile)).oauthAccount ?? {}
+    const cfg = JSON.parse(await $.fs.read(configFile))
+    atStartup = cfg.remoteControlAtStartup === true
+    const a = cfg.oauthAccount ?? {}
     if (a.accountUuid) {
       current = String(a.accountUuid)
       email = String(a.emailAddress ?? '')
@@ -52,7 +56,7 @@ async function tick($: any) {
   busy = true
   try {
     const now = await readAccount($)
-    if (!now || !(await read($, rcOn))) return
+    if (!now || !(atStartup || (await read($, rcOn)))) return
     const was = await read($, account)
     if (!was) {
       await update($, account, () => now)

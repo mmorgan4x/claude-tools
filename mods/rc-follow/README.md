@@ -2,7 +2,7 @@
 
 Claude Code mod: when a session has Remote Control on (you ran `/remote-control`) and the logged-in account changes under it (e.g. claude-swap's auto-switch), Claude Code drops the bridge ("Remote Control disconnected — signed-in claude.ai account changed"). This mod notices the change and runs `/remote-control` again, so the session reappears on your phone under the new account. A toast says so.
 
-How: every 5 s it stats `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`) and re-reads `oauthAccount.accountUuid` only when the file changed. Sessions where you never started Remote Control are left alone.
+How: every 5 s it stats `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`) and re-reads `oauthAccount.accountUuid` only when the file changed. Sessions count as having Remote Control when you ran `/remote-control` in them or when "Enable Remote Control for all sessions" (`remoteControlAtStartup`) is on; others are left alone.
 
 Your phone (app or claude.ai/code) has to be signed in to the account that is now active. Tip: app on one account, phone browser on the other.
 
