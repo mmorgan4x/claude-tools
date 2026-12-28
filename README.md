@@ -12,6 +12,7 @@ Type the line for the one you want at the Claude Code prompt:
 | [paste-labels](mods/paste-labels) | Labels long pastes with their first words (Windows only). | `/plugin install paste-labels --marketplace mmorgan4x/claude-tools` |
 | [self-compact](mods/self-compact) | Lets Claude compact its own conversation, then continue. | `/plugin install self-compact --marketplace mmorgan4x/claude-tools` |
 | [session-guard](mods/session-guard) | Warns when a session is open in two windows, or another window moved it past yours. | `/plugin install session-guard --marketplace mmorgan4x/claude-tools` |
+| [rc-follow](mods/rc-follow) | Restarts `/remote-control` after the logged-in account changes (e.g. claude-swap). | `/plugin install rc-follow --marketplace mmorgan4x/claude-tools` |
 
 From a shell, use `claude plugin install <mod> --marketplace mmorgan4x/claude-tools`. The other tools are set up by hand; see the table below.
 
@@ -21,14 +22,14 @@ Built for Windows 11 and Claude Code. Logs never go in the repo: they are writte
 
 | Folder | What | Wired up by |
 |---|---|---|
-| [mods](mods) | the four above, plus budget (usage budgets with auto-resume; needs `usage/`) | `CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json`, or the install lines above |
+| [mods](mods) | the five above, plus budget (usage budgets with auto-resume; needs `usage/`) | `CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json`, or the install lines above |
 | [skills](skills) | budget, clip, idea, ultrathink, usage-history | links `~/.claude/skills/<name>` → here |
 | [statusline](statusline) | status line: folder, git, model, context, plan usage, last prompt, resume command (README: exit guard) | `statusLine` in settings, plus a UserPromptSubmit hook with `--record-prompt` |
 | [usage](usage) | plan-limit log and report, budget CLI | status line writes the log; launchers `~/.claude/usage/*.mjs` |
 | [hours](hours) | hour tracking from hooks, with charts | hooks → launcher `~/.claude/hours/hours.mjs` |
 | [watchdog](watchdog) | kills stuck or RAM-hungry long jobs, flags network outages | run by Claude for long jobs |
 | [screenshot](screenshot) | full-screen PNG for Claude to read | `shot.ps1 -Path <png>` |
-| [claude-rc](claude-rc) | tray app that keeps `claude remote-control` running | `ClaudeRC.ps1 install` |
+| [claude-rc](claude-rc) | tray app that keeps `claude remote-control` running; `rc-on-switch.ps1` restarts it after a claude-swap account switch | `ClaudeRC.ps1 install`; logon task "rc on switch" |
 | [lib](lib) | helpers shared by hours, usage and statusline | imported |
 
 A launcher is a one-line file that imports the real script, for example `await import('file:///C:/git/claude-tools/usage/usage.mjs');`.

@@ -1,0 +1,1 @@
+{ "name": "rc-follow", "version": "0.1.0", "description": "Re-runs /remote-control after the logged-in account changes (e.g. cswap auto-switch), so the session shows up again on the phone.", "types": "./types/index.d.ts" }

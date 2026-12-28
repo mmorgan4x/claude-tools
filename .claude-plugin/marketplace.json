@@ -23,6 +23,11 @@
       "name": "session-guard",
       "source": "./mods/session-guard",
       "description": "Warn when a session is open in two windows or another window moved it past yours"
+    },
+    {
+      "name": "rc-follow",
+      "source": "./mods/rc-follow",
+      "description": "Restart /remote-control after the logged-in account changes (e.g. claude-swap)"
     }
   ]
 }
