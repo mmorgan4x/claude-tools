@@ -4,10 +4,12 @@ Claude Code mod: a band above the prompt warns when a session is used by two win
 
 | Band | When |
 |---|---|
-| ⚠ This session is also open in another window (started 2:41 PM) | another live window has the same session (red) |
-| ⚠ Open in another window AND it is ahead of you by N new replies | both of the above (red) |
-| ⚠ Off main branch: another window added N new replies after your last one | replies were appended while this window sat idle, and no other window with this mod was seen (yellow) |
-| ⚠ Off main branch: a closed window continued this session | same, from a window that has since closed (yellow) |
+| ⚠  Also open in another window (since 2:41 PM) | another live window has the same session (red) |
+| ⚠  Other window is N replies ahead: stop here | both: open elsewhere and it added replies (red) |
+| ⚠  Off main branch: another window added N replies. /exit + --resume | replies were appended while this window sat idle, from a window without this mod (yellow) |
+| ⚠  Off main branch: a closed window added N replies. /exit + --resume | same, from a window that has since closed (yellow) |
+
+Debug: each window's heartbeat file (`~/.claude/session-guard/<session id>/<instance>.json`) holds the band it shows (`kind`), `foreign` and `busy`.
 
 Each band has a Dismiss button; it comes back if the situation changes (more replies, another window).
 
