@@ -51,6 +51,28 @@ async function readAccount($: any): Promise<string> {
   return current
 }
 
+// The session's title (/rename, else Claude's auto title) from the transcript's
+// tail, so the reconnected phone session isn't a generic name: a reconnect after
+// an account switch carries no history to title itself from.
+async function sessionTitle($: any): Promise<string> {
+  const tp: string = (await $.session.info().catch(() => ({ transcriptPath: '' }))).transcriptPath
+  if (!tp) return ''
+  const size = await $.fs.stat(tp).then((st: any) => st.size).catch(() => 0)
+  const offset = Math.max(0, size - 512 * 1024)
+  const text: string = await $.fs.read(tp, { offset, length: size - offset }).catch(() => '')
+  let custom = ''
+  let ai = ''
+  for (const line of text.split('\n')) {
+    if (!line.includes('-title"')) continue
+    try {
+      const d = JSON.parse(line)
+      if (d.type === 'custom-title' && d.customTitle) custom = String(d.customTitle)
+      if (d.type === 'ai-title' && d.aiTitle) ai = String(d.aiTitle)
+    } catch {}
+  }
+  return (custom || ai).replace(/\s+/g, ' ').trim().slice(0, 80)
+}
+
 async function tick($: any) {
   if (busy) return
   busy = true
@@ -66,7 +88,7 @@ async function tick($: any) {
     await $.clock.sleep(SETTLE_MS)
     if ((await readAccount($)) !== now) return // still moving; next tick
     await update($, account, () => now)
-    await $.command.run({ command: 'remote-control' })
+    await $.command.run({ command: 'remote-control', args: await sessionTitle($) })
     $.ui.toast(`Remote Control reconnected on ${email || 'the new account'}`)
   } catch (err) {
     $.ui.toast(`rc-follow: could not restart Remote Control (${String(err).slice(0, 120)})`)
