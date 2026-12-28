@@ -1,9 +1,28 @@
 {
   "name": "claude-tools",
-  "owner": { "name": "Matt Morgan" },
+  "owner": {
+    "name": "Matt Morgan"
+  },
   "plugins": [
-    { "name": "replies-only", "source": "./mods/replies-only", "description": "Show only Claude's replies; tool calls, output and diffs are hidden" },
-    { "name": "paste-labels", "source": "./mods/paste-labels", "description": "Label long pastes with their first words (Windows only)" },
-    { "name": "self-compact", "source": "./mods/self-compact", "description": "Let Claude compact its own conversation, then continue" }
+    {
+      "name": "replies-only",
+      "source": "./mods/replies-only",
+      "description": "Show only Claude's replies; tool calls, output and diffs are hidden"
+    },
+    {
+      "name": "paste-labels",
+      "source": "./mods/paste-labels",
+      "description": "Label long pastes with their first words (Windows only)"
+    },
+    {
+      "name": "self-compact",
+      "source": "./mods/self-compact",
+      "description": "Let Claude compact its own conversation, then continue"
+    },
+    {
+      "name": "session-guard",
+      "source": "./mods/session-guard",
+      "description": "Warn when a session is open in two windows or another window moved it past yours"
+    }
   ]
 }
