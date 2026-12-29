@@ -16,7 +16,35 @@ const DESCRIPTION = [
   'End your turn right after calling this.',
 ].join(' ')
 
+// Context-size nudge: Claude can't see how big its context is, so it asked to compact far too
+// late (often at 650k+). After each main-loop request, read the context size from its usage; once
+// it passes NUDGE_AT, the next tool result carries a reminder, then again every NUDGE_STEP more.
+const NUDGE_AT = 150_000
+const NUDGE_STEP = 100_000
+let ctxTokens = 0
+let nextNudge = NUDGE_AT
+
 export const register: Register = on => {
+  on('turn.step', async function* ($, e, next) {
+    const out = yield* next(e)
+    if (e.agentId !== undefined || !out.usage) return out
+    const u = out.usage
+    ctxTokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)
+    if (ctxTokens < NUDGE_AT - 30_000) nextNudge = NUDGE_AT // compacted or fresh: re-arm
+    return out
+  })
+
+  on('tool.call', async ($, e, next) => {
+    const out = await next(e)
+    if (e.agentId !== undefined || pending || ctxTokens < nextNudge || 'deny' in out && out.deny !== undefined) return out
+    nextNudge = ctxTokens + NUDGE_STEP
+    const k = Math.round(ctxTokens / 1000)
+    const note = `Context is now ~${k}k tokens; every call re-reads all of it, and any gap over 1h re-caches it. ` +
+      'At the next natural break (a step finished, committed), save notes and next steps to files, then call request_compact ' +
+      '(or, if the task is done, suggest a fresh session). Keep tool output small meanwhile.'
+    return { ...out, context: [...(out.context ?? []), note] }
+  })
+
   on('session.start', async ($, e, next) => {
     await $.tool.register({
       name: 'request_compact',
