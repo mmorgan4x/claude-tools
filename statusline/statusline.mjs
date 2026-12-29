@@ -14,7 +14,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CLAUDE_DIR, duration, readJson } from '../lib/common.mjs';
 
-// Claude Code reruns this every refreshInterval (2 s) and kills a run still going with `taskkill /T /F`.
+// Claude Code reruns this every refreshInterval (5 s here) and kills a run still going with `taskkill /T /F`.
 // With many sessions open, slow or stuck runs piled up (129 at once on 2026-12-24), so every run
 // exits on its own: stdin is read for at most STDIN_MS and the whole script for at most HARD_EXIT_MS.
 const HARD_EXIT_MS = 3000;
