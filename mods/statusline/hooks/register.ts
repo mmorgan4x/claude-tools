@@ -13,6 +13,7 @@ import type { Register } from 'claude-code'
 import type { Segment, View } from '../types'
 
 const view = atom({ plugin: 'statusline', key: 'view' } as const, null)
+const fastMode = atom({ plugin: 'statusline', key: 'fast' } as const, null)
 
 const TICK_MS = 5000
 const GIT_TIMEOUT_MS = 1500
@@ -26,6 +27,14 @@ const SEP = ' | '
 const PROC_STALE_S = 120
 const PROGRESS_STALE_MS = 15 * 60 * 1000
 const JITTER_S = 120
+// How often each part is refreshed. A tick runs every TICK_MS but only does the parts that are due, so an idle session
+// costs a few small file reads every 5 s and one git status every 30 s.
+const GIT_IDLE_MS = 30_000 // git status while nothing happened; after a tool call, prompt or turn end: next tick
+const SESSIONS_MS = 10_000 // ~/.claude/sessions (/rc badge, session name)
+const STYLE_MS = 60_000 // settings.json theme -> prompt row colours
+const TODOS_MS = 60_000 // todo/task files; also right after a todo/task tool call
+const PR_TTL_MS = 120_000 // gh pr view per branch (GitHub remotes only, not on main/master)
+const KICK_MS = 400 // coalesces bursts of events into one tick
 
 const PALETTE: Record<string, number[]> = {
   dim: [153, 153, 153], white: [204, 204, 204], red: [220, 90, 90], green: [80, 200, 80], yellow: [255, 193, 7],
@@ -40,7 +49,6 @@ const width = (s: string) =>
   [...s.replace(/\x1b\]8;;.*?\x07/g, '').replace(/\x1b\[[0-9;]*m/g, '')].reduce(
     (n, ch) => n + ((ch.codePointAt(0) ?? 0) >= 0x1f300 ? 2 : 1), 0)
 const clip = (s: string, max: number) => { const c = [...s]; return c.length > max ? c.slice(0, Math.max(0, max - 1)).join('') + '…' : s }
-const utf8Len = (s: string) => { let n = 0; for (const ch of s) { const c = ch.codePointAt(0) ?? 0; n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4 } return n }
 
 function duration(secs: number) {
   secs = Math.max(0, Math.round(secs))
@@ -57,12 +65,28 @@ let claudeDir = ''
 let dataDir = ''
 let sid = ''
 let transcript = ''
+let agentType = ''
+let effort = '' // from turn.step (the main loop's requests); seeded from CLAUDE_CODE_EFFORT_LEVEL / settings effortLevel
+let lastCwd = ''
+let lastModel = ''
 let gitBusy = false
 let gitResult: { branch: string; ahead: number; behind: number; dirty: number } | null = null
 let gitDir = ''
+let activity = true // something may have changed files: refresh git on the next tick
+let todosDirty = true
 let prompt = { text: '', at: 0 }
-let title = { offset: 0, text: '' }
 let ticking = false
+let seeded = false
+let kickTimer: { cancel(): void } | null = null
+let lastViewJson = ''
+const dueAt: Record<string, number> = {}
+// True when `key` was last done over `ms` ago (and marks it done now).
+const due = (key: string, ms: number, now: number) => (now - (dueAt[key] ?? -Infinity) >= ms ? ((dueAt[key] = now), true) : false)
+const cached: {
+  todos: number; badge: string; name: string; style: View['style']
+  worktree: { cwd: string; name: string }; repo: { cwd: string; github: boolean }
+  pr: { key: string; at: number; text: string }; prBusy: boolean
+} = { todos: 0, badge: '', name: '', style: null, worktree: { cwd: '', name: '' }, repo: { cwd: '', github: false }, pr: { key: '', at: 0, text: '' }, prBusy: false }
 
 async function readJson($: any, path: string): Promise<any> {
   try { return JSON.parse(String(await $.fs.read(path))) } catch { return null }
@@ -79,6 +103,16 @@ async function init($: any) {
   try { transcript = (await $.session.info()).transcriptPath || '' } catch {}
   if (!sid && transcript) sid = transcript.split(/[\\/]/).pop()!.replace(/\.jsonl$/, '')
   sid = sid.replace(/[^\w-]/g, '')
+  try { agentType = (await $.session.info()).agentType || '' } catch {}
+  const envEffort = String((await $.env.get('CLAUDE_CODE_EFFORT_LEVEL').catch(() => '')) ?? '')
+  if (envEffort && !/^(unset|auto)$/i.test(envEffort)) effort ||= envEffort
+  else effort ||= String((await readJson($, `${claudeDir}/settings.json`))?.effortLevel ?? '')
+}
+
+// Runs fn after KICK_MS unless a run is already queued: many events in a burst make one tick.
+function kick($: any) {
+  if (kickTimer) return
+  kickTimer = $.clock.after(KICK_MS, () => { kickTimer = null; tick($) })
 }
 
 function shortDir(dir: string) {
@@ -108,7 +142,7 @@ async function refreshGit($: any, dir: string) {
   try {
     const r = await $.process.run(['git', '--no-optional-locks', '-C', dir, 'status', '--porcelain=v2', '--branch'],
       { cwd: dir, timeoutMs: GIT_TIMEOUT_MS })
-    if (r.exitCode !== 0) { if (gitDir !== dir) gitResult = null; return }
+    if (r.exitCode !== 0) { if (gitResult || gitDir !== dir) kick($); gitResult = null; gitDir = dir; return }
     const info = { branch: '', oid: '', ahead: 0, behind: 0, dirty: 0 }
     for (const line of String(r.stdout).split('\n')) {
       if (line.startsWith('# branch.head ')) info.branch = line.slice(14).trim()
@@ -119,10 +153,12 @@ async function refreshGit($: any, dir: string) {
       } else if (line.trim() && !line.startsWith('#')) info.dirty++
     }
     if (info.branch === '(detached)') info.branch = info.oid
+    const changed = gitDir !== dir || JSON.stringify(gitResult) !== JSON.stringify(info)
     gitResult = info
     gitDir = dir
+    if (changed) kick($)
   } catch {
-    if (gitDir !== dir) gitResult = null
+    if (gitDir !== dir) { gitResult = null; gitDir = dir } // timed out: keep the last good result for this folder
   } finally { gitBusy = false }
 }
 
@@ -145,7 +181,8 @@ function promptText(content: any): string {
 
 // Last typed prompt from the transcript's tail: only on load (a resumed session); after that prompt.submit sets it.
 async function seedPrompt($: any) {
-  if (!transcript || prompt.text) return
+  if (seeded || !transcript || prompt.text) return
+  seeded = true // once per load, found or not (a new session has no prompt yet)
   try {
     const { size } = await $.fs.stat(transcript)
     const start = Math.max(0, size - TAIL_BYTES)
@@ -158,26 +195,6 @@ async function seedPrompt($: any) {
       if (entry.type !== 'user' || entry.isSidechain || entry.isMeta) continue
       const text = promptText(entry.message?.content)
       if (text) { if (!prompt.text) prompt = { text, at: Date.parse(entry.timestamp) || 0 }; return }
-    }
-  } catch {}
-}
-
-// Session name set with /rename: the newest "custom-title" entry. Only bytes added since the last tick are read.
-async function refreshTitle($: any) {
-  if (!transcript) return
-  try {
-    const { size } = await $.fs.stat(transcript)
-    if (size < title.offset) title = { offset: 0, text: '' }
-    while (size > title.offset) {
-      const chunk = String(await $.fs.read(transcript, { offset: title.offset, length: Math.min(CHUNK, size - title.offset) }))
-      const end = chunk.lastIndexOf('\n') + 1 // a partly written last line waits for the next tick
-      if (!end) break
-      const body = chunk.slice(0, end)
-      for (const line of body.split('\n')) {
-        if (!line.includes('"custom-title"')) continue
-        try { const entry = JSON.parse(line); if (entry.type === 'custom-title' && entry.customTitle) title.text = entry.customTitle } catch {}
-      }
-      title.offset += utf8Len(body)
     }
   } catch {}
 }
@@ -215,7 +232,7 @@ async function openTodos($: any) {
     const dir = `${claudeDir}/tasks/${sid}`
     for (const f of await $.fs.list(dir)) if (f.name.endsWith('.json')) items.push(await readJson($, `${dir}/${f.name}`))
   } catch {}
-  return items.filter((t) => t?.status === 'pending' || t?.status === 'in_progress').length
+  cached.todos = items.filter((t) => t?.status === 'pending' || t?.status === 'in_progress').length
 }
 
 const BASE_COLOURS: Record<string, Record<string, string>> = {
@@ -237,8 +254,9 @@ async function userMessageStyle($: any): Promise<View['style']> {
   return { bg: `48;${bg}`, text: `38;${fg('text')}`, pointer: `38;${fg('inactive')}` }
 }
 
-// Undocumented: an active /remote-control bridge is recorded in ~/.claude/sessions/<pid>.json.
-async function remoteControlUrl($: any) {
+// Undocumented: ~/.claude/sessions/<pid>.json is the live-session registry: an active /remote-control bridge
+// (bridgeSessionId) and the session's name (nameSource "user" = set with /rename or --name, as the old status line showed).
+async function refreshSessionEntry($: any) {
   let latest: any = null
   try {
     const dir = `${claudeDir}/sessions`
@@ -248,7 +266,58 @@ async function remoteControlUrl($: any) {
       if (s?.sessionId === sid && (s.updatedAt ?? 0) >= (latest?.updatedAt ?? 0)) latest = s
     }
   } catch {}
-  return latest?.bridgeSessionId ? `https://claude.ai/code/${latest.bridgeSessionId}` : ''
+  cached.badge = latest?.bridgeSessionId ? link(`https://claude.ai/code/${latest.bridgeSessionId}`, green('/rc')) : ''
+  cached.name = latest?.nameSource === 'user' && latest.name ? String(latest.name) : ''
+}
+
+// Worktree name: a folder under .claude/worktrees, or a linked worktree (its top folder's .git is a file pointing
+// into <main>/.git/worktrees/<name>). Worked out once per directory.
+async function refreshWorktree($: any, cwd: string) {
+  if (cached.worktree.cwd === cwd) return
+  let name = cwd.replace(/\\/g, '/').match(/\/\.claude\/worktrees\/([^/]+)/)?.[1] ?? ''
+  if (!name) {
+    let dir = cwd.replace(/\\/g, '/').replace(/\/+$/, '')
+    for (let i = 0; i < 30 && dir; i++) {
+      const st = await $.fs.stat(`${dir}/.git`).catch(() => null)
+      if (st) {
+        if (st.kind === 'file' && /[\\/]worktrees[\\/]/.test(String(await $.fs.read(`${dir}/.git`).catch(() => '')))) name = dir.split('/').pop() || ''
+        break
+      }
+      const up = dir.replace(/\/[^/]*$/, '')
+      if (up === dir) break
+      dir = up
+    }
+  }
+  cached.worktree = { cwd, name }
+}
+
+// Open PR for the branch, from gh, at most every PR_TTL_MS per branch, in the background.
+async function refreshPr($: any, cwd: string, branch: string, now: number) {
+  if (cached.repo.cwd !== cwd) {
+    let remote = ''
+    try { remote = (await $.session.repo())?.remote ?? '' } catch {}
+    cached.repo = { cwd, github: /github\.com/i.test(remote) }
+  }
+  const key = `${cwd}|${branch}`
+  if (!cached.repo.github || !branch || /^(main|master)$/.test(branch)) { cached.pr = { key, at: now, text: '' }; return }
+  if (cached.prBusy || (cached.pr.key === key && now - cached.pr.at < PR_TTL_MS)) return
+  cached.prBusy = true
+  const old = cached.pr.key === key ? cached.pr.text : ''
+  try {
+    const r = await $.process.run(['gh', 'pr', 'view', '--json', 'number,url,state,isDraft,reviewDecision'], { cwd, timeoutMs: 8000 })
+    let text = ''
+    if (r.exitCode === 0) {
+      const j = JSON.parse(String(r.stdout))
+      if (j.state === 'OPEN') {
+        const review = j.isDraft ? 'draft' : String(j.reviewDecision || '').toLowerCase().replace(/_/g, ' ')
+        text = `PR ${j.url ? link(j.url, `#${j.number}`) : `#${j.number}`}` + (review ? dim(` ${review}`) : '')
+      }
+    }
+    cached.pr = { key, at: now, text }
+  } catch {
+    cached.pr = { key, at: now, text: old } // gh missing, offline or timed out: keep what was shown, retry later
+  } finally { cached.prBusy = false }
+  if (cached.pr.text !== old) kick($)
 }
 
 const resetS = (r: { resetsAt?: string }) => (r.resetsAt ? Math.floor(Date.parse(r.resetsAt) / 1000) : null)
@@ -269,8 +338,10 @@ const modelName = (m: string) => {
 
 // ---- usage log, same format and place as usage/record.mjs (state ~/.claude/usage/current.json, also read by budget.mjs) ----
 let recording = false
+let queued: [any, string, string, number] | null = null // a reading that came in while one was being written
 async function record($: any, usage: any, model: string, cwd: string, nowMs: number) {
-  if (recording || !sid || !usage?.rateLimits?.length) return
+  if (!sid || !usage?.rateLimits?.length) return
+  if (recording) { queued = [usage, model, cwd, nowMs]; return }
   recording = true
   try {
     const now = Math.floor(nowMs / 1000)
@@ -320,7 +391,10 @@ async function record($: any, usage: any, model: string, cwd: string, nowMs: num
       const r = await $.fs.write(log, old + add, { ifVersion: version })
       if (r?.isWritten !== false) return
     }
-  } catch {} finally { recording = false }
+  } catch {} finally {
+    recording = false
+    if (queued) { const q = queued; queued = null; record($, q[0], q[1], q[2], q[3]) }
+  }
 }
 
 // ---- gather everything the status line shows ----
@@ -331,14 +405,25 @@ async function tick($: any) {
     await init($)
     const nowMs: number = await $.clock.now().catch(() => Date.now())
     const now = Math.floor(nowMs / 1000)
-    const [cwd, model, usage] = await Promise.all([
+    const [cwd, model, usage, isFast] = await Promise.all([
       $.session.cwd().catch(() => ''), $.session.model().catch(() => ''), $.session.usage().catch(() => null),
+      read($, fastMode).catch(() => null),
     ])
-    if (cwd) refreshGit($, cwd) // not awaited: the result shows from the next tick on
-    await Promise.all([seedPrompt($), refreshTitle($)])
-    const [todos, proc, progress, badgeUrl, style] = await Promise.all([
-      openTodos($), procText($, now), progressLine($, nowMs), remoteControlUrl($), userMessageStyle($),
-    ])
+    lastCwd = cwd
+    lastModel = model
+    // git: right after activity, else every GIT_IDLE_MS; never two at once. Not awaited: a changed result kicks a redraw.
+    if (cwd && (gitDir !== cwd || (activity && due('git', TICK_MS, nowMs)) || due('git', GIT_IDLE_MS, nowMs))) {
+      activity = false
+      dueAt.git = nowMs
+      refreshGit($, cwd)
+    }
+    if (cwd && gitDir === cwd && gitResult?.branch) refreshPr($, cwd, gitResult.branch, nowMs)
+    const work: Promise<unknown>[] = [seedPrompt($)]
+    if (cwd) work.push(refreshWorktree($, cwd))
+    if (due('sessions', SESSIONS_MS, nowMs)) work.push(refreshSessionEntry($))
+    if (due('style', STYLE_MS, nowMs)) work.push(userMessageStyle($).then((st) => { cached.style = st }))
+    if (todosDirty || due('todos', TODOS_MS, nowMs)) { todosDirty = false; dueAt.todos = nowMs; work.push(openTodos($)) }
+    const [proc, progress] = await Promise.all([procText($, now), progressLine($, nowMs), ...work])
 
     const git = gitDir === cwd ? gitResult : null
     let gitText = ''
@@ -347,6 +432,10 @@ async function tick($: any) {
       if (git.ahead) gitText += ' ' + green(`↑${git.ahead}`)
       if (git.behind) gitText += ' ' + red(`↓${git.behind}`)
     }
+    let modelText = '🤖 ' + white(modelName(model) || 'Claude')
+    if (effort) modelText += dim(` (${effort})`)
+    if (isFast === true || /[-\s(]fast\b/i.test(model)) modelText += dim(' · ') + yellow('fast')
+    if (agentType) modelText += dim(' · ') + agentType
     const pctUsed = usage?.context?.percent
     let context = '🧠 ' + white('CR: --%')
     if (pctUsed != null) {
@@ -365,24 +454,32 @@ async function tick($: any) {
       cacheText = cache.isWarm && ttl > 0 ? `cache ${green('●')} ${duration(ttl)}` : `cache ${dim('○ cold')}`
     }
     const cost = usage?.cost?.usd
+    const prText = cached.pr.key === `${cwd}|${git?.branch ?? ''}` ? cached.pr.text : ''
+    const wt = cached.worktree.cwd === cwd ? cached.worktree.name : ''
     const segments = ([
       cwd && { pri: 9, text: '📁 ' + blue(shortDir(cwd)) },
       gitText && { pri: 8, text: gitText },
-      { pri: 11, text: '🤖 ' + white(modelName(model) || 'Claude') },
+      { pri: 11, text: modelText },
       { pri: 10, text: context },
-      todos > 0 && { pri: 6, text: '📋 ' + yellow(todos) },
+      cached.todos > 0 && { pri: 6, text: '📋 ' + yellow(cached.todos) },
       rates.length && { pri: 7, text: '📊 ' + rates.join(' ') },
       cacheText && { pri: 4, text: cacheText },
       cost > 0 && { pri: 3, text: '💰 ' + white(`$${cost.toFixed(2)}`) },
+      prText && { pri: 5, text: prText },
+      wt && { pri: 1, text: '🌳 ' + green(wt) },
       proc && { pri: 2, text: proc },
     ] as (Segment | false | '' | 0)[]).filter(Boolean) as Segment[]
 
     const next: View = {
-      prompt: prompt.text, segments, badge: badgeUrl ? link(badgeUrl, green('/rc')) : '', progress,
-      name: title.text, sessionId: sid, style,
+      prompt: prompt.text, segments, badge: cached.badge, progress: String(progress ?? ''),
+      name: cached.name, sessionId: sid, style: cached.style,
     }
-    await update($, view, () => next)
-    if (usage) await record($, usage, model, cwd, nowMs)
+    // Only a change redraws: an idle session's view is mostly the same tick after tick.
+    const json = JSON.stringify(next)
+    if (json !== lastViewJson) {
+      lastViewJson = json
+      await update($, view, () => next)
+    }
   } catch {} finally { ticking = false }
 }
 
@@ -437,22 +534,60 @@ export const register: Register = (on) => {
     const out = await next(e)
     await tick($)
     $.clock.every(TICK_MS, () => { tick($) })
+    try { const u = await $.session.usage(); await record($, u, lastModel, lastCwd, await $.clock.now()) } catch {}
     return out
   })
 
   // Replaces the old UserPromptSubmit --record-prompt hook: the prompt shows at once.
   on('prompt.submit', async ($, e, next) => {
-    const text = e.command ? `/${e.command.name.replace(/^\//, "")} ${e.command.args ?? ''}`.trim() : promptText(e.text)
-    if (text && !e.isMeta) { prompt = { text, at: Date.now() }; tick($) }
+    const text = e.command ? `/${e.command.name.replace(/^\//, '')} ${e.command.args ?? ''}`.trim() : promptText(e.text)
+    if (text && !e.isMeta) { prompt = { text, at: Date.now() }; activity = true; tick($) }
     return next(e)
   })
 
-  on('session.measure', async ($, e, next) => { tick($); return next(e) })
+  // Usage moved (a response came back): redraw soon, and log 5h/7d like usage/record.mjs.
+  on('session.measure', async ($, e, next) => {
+    kick($)
+    record($, { rateLimits: e.rateLimits, cost: e.cost }, lastModel, lastCwd, await $.clock.now().catch(() => Date.now()))
+    return next(e)
+  })
 
+  // A tool may have changed files (git) or the todo list: refresh those on the next tick.
+  on('tool.call', async ($, e, next) => {
+    const out = await next(e)
+    activity = true
+    if (/todo|task/i.test(String(e.tool))) todosDirty = true
+    kick($)
+    return out
+  })
+
+  on('turn.complete', async ($, e, next) => { activity = true; kick($); return next(e) })
+
+  // Effort in force for the main loop's requests (the old status line's "(high)").
+  on('turn.step', async function* ($, e, next) {
+    if (e.agentId === undefined && e.effort != null && String(e.effort) !== effort) { effort = String(e.effort); kick($) }
+    return yield* next(e)
+  })
+
+  // /fast: no API reads fast mode, so the mod follows the command's answer ("on"/"off"), kept in $.state.
+  on('command.run', { command: 'fast' }, async ($, e, next) => {
+    const out = await next(e)
+    const said = `${e.args} ${out?.text ?? ''}`
+    const prev = await read($, fastMode)
+    const now = /\b(off|disabled?)\b/i.test(said) ? false : /\b(on|enabled?)\b/i.test(said) ? true : !prev
+    await update($, fastMode, () => now)
+    kick($)
+    return out
+  })
+
+  let memo = { json: '', columns: 0, rows: 0, text: '' }
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
     const v = await read($, view)
     if (!v) return next(e)
-    const text = layout(v, e.props.columns, Math.min(4, e.props.maxRows))
-    return next({ ...e, props: { ...e.props, text } })
+    const rows = Math.min(4, e.props.maxRows)
+    if (memo.json !== lastViewJson || memo.columns !== e.props.columns || memo.rows !== rows) {
+      memo = { json: lastViewJson, columns: e.props.columns, rows, text: layout(v, e.props.columns, rows) }
+    }
+    return next({ ...e, props: { ...e.props, text: memo.text } })
   })
 }
