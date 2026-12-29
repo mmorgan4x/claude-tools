@@ -150,3 +150,34 @@ test('a long reply stamped before a mid-turn reload is still ours', async ($, on
   await clock.advance(10_000)
   expect(w.info() ?? null).toBe(null)
 })
+
+const forkHead = (at: number) => [
+  { type: 'history-suppression', sessionId: SID, cause: 'fork_inherit', ts: new Date(at).toISOString() },
+  { type: 'derived-from', v: 1, sessionId: SID, sessions: [
+    { type: 'claude_code_session', id: 'old-1', via: 'compact' },
+    { type: 'claude_code_session', id: 'parent-1', via: 'fork' }] },
+  { type: 'user', uuid: 'u0' },
+].map(x => JSON.stringify(x)).join('\n') + '\n'
+
+test('a resume that just forked the session shows "forked" with the parent id', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-12-28T19:00:00Z') })
+  const w = world(on, clock)
+  w.files.set(norm(TP), { text: forkHead(clock.now() - 3_000), mtimeMs: clock.now() })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
+  await clock.advance(5_000)
+  expect(w.info()?.kind).toBe('forked')
+  expect(w.info()?.forkedFrom).toBe('parent-1')
+  const ui = await $.ui.mount({ plugin: 'session-guard', component: 'AbovePrompt', surface: 'terminal',
+    props: { hasSurvey: false, isCollapsed: false, isWorking: false } } as any)
+  expect(await ui.find({ type: 'Text', text: /claude --resume parent-1/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('an old fork (resumed again later) stays quiet', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-12-28T19:00:00Z') })
+  const w = world(on, clock)
+  w.files.set(norm(TP), { text: forkHead(clock.now() - 3_600_000), mtimeMs: clock.now() })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
+  await clock.advance(5_000)
+  expect(w.info() ?? null).toBe(null)
+})

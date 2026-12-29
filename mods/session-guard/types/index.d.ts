@@ -1,4 +1,4 @@
-export type GuardKind = 'twice' | 'offbranch' | 'both' | 'closed'
+export type GuardKind = 'twice' | 'offbranch' | 'both' | 'closed' | 'forked'
 
 export type GuardInfo = {
   kind: GuardKind
@@ -9,6 +9,8 @@ export type GuardInfo = {
   /** When the newest of those was written (ms). */
   lastForeign: number
   sessionId: string
+  /** Parent session id when this window's resume forked the session; '' otherwise. */
+  forkedFrom: string
 }
 
 declare module 'claude-code' {

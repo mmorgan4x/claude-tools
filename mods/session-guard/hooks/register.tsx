@@ -6,7 +6,9 @@ import type { GuardInfo } from '../types'
 // session-guard: warns (band above the prompt) when this session is
 //   1. open in another window right now (heartbeat files), or
 //   2. moved on by another window: assistant replies appended to the transcript
-//      while this window sat idle can only come from another process.
+//      while this window sat idle can only come from another process, or
+//   3. forked at resume: Claude Code gives a resumed session a new id (a fork) when it
+//      thinks the old one is still open; the new transcript's head says so.
 // Cheap: one small heartbeat write, one dir list and one stat every TICK_MS;
 // the transcript is read only from the last seen offset, never whole.
 
@@ -15,7 +17,8 @@ const LIVE_MS = 20000 // a heartbeat older than this is a closed window
 const STALE_FILE_MS = 3600000 // heartbeat files older than this get deleted
 const IDLE_GRACE_MS = 5000 // replies stamped this close to our own turn are still ours
 const MAX_READ = 4 * 1024 * 1024
-const VERSION = 5 // bump on behaviour changes; shown in the heartbeat file
+const FORK_RECENT_MS = 120000 // a fork this close to this window's start happened at its resume
+const VERSION = 6 // bump on behaviour changes; shown in the heartbeat file
 
 const instanceId = atom({ plugin: 'session-guard', key: 'instanceId' } as const, '')
 const started = atom({ plugin: 'session-guard', key: 'started' } as const, 0)
@@ -60,6 +63,7 @@ let loadedAt = 0 // when this copy started watching this transcript
 let me = ''
 let myStart = 0
 let guardDir = ''
+let forkedFrom = '' // parent session id when this window's resume forked it
 
 const hbFile = () => `${guardDir}/${me}.json`
 
@@ -87,6 +91,27 @@ async function rebase($: any, newSid: string, tp: string) {
   lastForeign = 0
   loadedAt = await $.clock.now()
   sawOther = false
+  forkedFrom = await forkParent($, tp, loadedAt)
+}
+
+// Claude Code writes, near the top of a forked transcript, a history-suppression line
+// (cause fork_inherit, with a time) and a derived-from line naming the parent via "fork".
+async function forkParent($: any, tp: string, now: number): Promise<string> {
+  const head: string = await $.fs.read(tp, { offset: 0, length: 65536 }).catch(() => '')
+  let at = 0
+  let parent = ''
+  for (const line of head.split('\n')) {
+    if (line.includes('"fork_inherit"')) {
+      try { at = Date.parse(JSON.parse(line).ts) || 0 } catch {}
+    } else if (!parent && line.includes('"derived-from"')) {
+      try {
+        const d = JSON.parse(line)
+        const f = (d.sessions ?? []).find((x: any) => x?.via === 'fork' && x.id && x.id !== d.sessionId)
+        if (f) parent = String(f.id)
+      } catch {}
+    }
+  }
+  return parent && at && Math.abs(now - at) < FORK_RECENT_MS ? parent : ''
 }
 
 // Another window's reply: read while this window is idle AND stamped after this
@@ -179,9 +204,10 @@ async function tick($: any) {
     await scanTranscript($, now)
 
     let next: GuardInfo | null = null
-    const base = { otherStarted, foreign, lastForeign, sessionId: sid }
+    const base = { otherStarted, foreign, lastForeign, sessionId: sid, forkedFrom }
     if (otherStarted && foreign) next = { kind: 'both', ...base }
     else if (otherStarted) next = { kind: 'twice', ...base }
+    else if (forkedFrom) next = { kind: 'forked', ...base }
     else if (foreign) next = { kind: sawOther ? 'closed' : 'offbranch', ...base }
 
     lastKind = next?.kind ?? ''
@@ -235,14 +261,16 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const n = `${i.foreign} ${i.foreign === 1 ? 'reply' : 'replies'}`
     const msg =
-      i.kind === 'twice'
+      i.kind === 'forked'
+        ? `⚠  Resume forked a new session: ${i.forkedFrom.slice(0, 8)} was still open. Close that window, then /exit + claude --resume ${i.forkedFrom}`
+        : i.kind === 'twice'
         ? `⚠  Session also open in another window (since ${clock(i.otherStarted)})`
         : i.kind === 'both'
           ? `⚠  Session's other window is ${n} ahead: stop here`
           : i.kind === 'closed'
             ? `⚠  Session off main branch: a closed window added ${n}. /exit + --resume`
             : `⚠  Session off main branch: another window added ${n}. /exit + --resume`
-    const color = i.kind === 'twice' || i.kind === 'both' ? 'error' : 'warning'
+    const color = i.kind === 'twice' || i.kind === 'both' || i.kind === 'forked' ? 'error' : 'warning'
 
     return (
       <Box gap="sm">
