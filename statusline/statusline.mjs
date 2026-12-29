@@ -250,10 +250,11 @@ function sessionName(transcript, sessionId) {
 
 // Pending + in-progress items from the session's todo list (legacy store) or task list.
 // Processes owned by this session plus orphans, from the proc-watch watcher's state.json.
-// Red "⚙ off" when the watcher's data is missing or stale (it rewrites the file every few seconds).
+// Hidden when state.json doesn't exist; red "⚙ off" when it is unreadable or stale (it rewrites the file every few seconds).
 function procText(sessionId, now) {
   const st = readJson(join(CLAUDE_DIR, 'proc-watch', 'state.json'));
-  if (!st?.updated || now - st.updated > PROC_STALE_S) return red('⚙  off');
+  if (!st) return ''; // watcher never ran on this PC (not installed, or blocked by Smart App Control)
+  if (!st.updated || now - st.updated > PROC_STALE_S) return red('⚙  off');
   const own = (st.sessions || []).find((s) => s.sessionId === sessionId)?.count ?? 0;
   const orphans = (st.orphans || []).length;
   return '⚙  ' + white(own) + (orphans ? ' ' + orange(`+${orphans} orphan${orphans === 1 ? '' : 's'}`) : '');
@@ -404,6 +405,7 @@ function render(data) {
   const badge = remote ? link(remote, green('/rc')) : '';
   const room = badge ? max - width(badge) - 2 : max;
 
+  let proc;
   // Narrow terminals drop the lowest priorities first.
   let line1 = fit(
     [
@@ -417,7 +419,7 @@ function render(data) {
       cost > 0 && { pri: 3, text: '💰 ' + white(`$${cost.toFixed(2)}`) },
       pr && { pri: 5, text: pr },
       data.worktree?.name && { pri: 1, text: '🌳 ' + green(data.worktree.name) },
-      data.session_id && { pri: 2, text: procText(data.session_id, now) },
+      (proc = data.session_id && procText(data.session_id, now)) && { pri: 2, text: proc },
     ],
     room,
   );
