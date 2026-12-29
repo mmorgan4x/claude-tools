@@ -1,0 +1,1 @@
+{ "name": "session-ids", "version": "0.1.0", "description": "SendMessage takes a session ID (full or first 8+ characters) as well as a name; ListAgents also shows each session's ID." }

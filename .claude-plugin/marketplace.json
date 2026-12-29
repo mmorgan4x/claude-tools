@@ -28,6 +28,11 @@
       "name": "rc-follow",
       "source": "./mods/rc-follow",
       "description": "Restart /remote-control after the logged-in account changes (e.g. claude-swap)"
+    },
+    {
+      "name": "session-ids",
+      "source": "./mods/session-ids",
+      "description": "SendMessage by session ID as well as name; ListAgents shows IDs"
     }
   ]
 }
