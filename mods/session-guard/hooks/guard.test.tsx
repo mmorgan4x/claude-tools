@@ -122,3 +122,15 @@ test('a reply written during our own turn but read late still counts as ours', a
   await clock.advance(10_000)
   expect(w.info() ?? null).toBe(null)
 })
+
+test('a reload mid-turn: the engine says busy, so our replies stay ours', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-12-28T19:00:00Z') })
+  const w = world(on, clock)
+  on('session.state', (_: any, e: any) => ({ status: e.status }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
+  await $.session.state({ status: 'busy' } as any) // what a reload mid-turn raises
+  await clock.advance(5_000)
+  w.reply('mine-after-reload')
+  await clock.advance(10_000)
+  expect(w.info() ?? null).toBe(null)
+})

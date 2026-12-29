@@ -18,6 +18,8 @@ declare module 'claude-code' {
       started: number
       info: GuardInfo | null
       dismissed: string
+      /** this window's own turns [start, end] (end 0 while running); kept across hot reloads */
+      turns: Array<[number, number]>
     }
   }
 }

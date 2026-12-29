@@ -20,6 +20,7 @@ const instanceId = atom({ plugin: 'session-guard', key: 'instanceId' } as const,
 const started = atom({ plugin: 'session-guard', key: 'started' } as const, 0)
 const info = atom({ plugin: 'session-guard', key: 'info' } as const, null)
 const dismissed = atom({ plugin: 'session-guard', key: 'dismissed' } as const, '')
+const turnsAtom = atom({ plugin: 'session-guard', key: 'turns' } as const, [] as Array<[number, number]>)
 
 const keyOf = (i: GuardInfo) => `${i.sessionId}|${i.kind}|${i.otherStarted}|${i.foreign}`
 const clock = (ms: number) => {
@@ -90,15 +91,18 @@ function isOwn(ts: number) {
 
 async function ownTurnStart($: any) {
   busy = true
+  turns = await read($, turnsAtom)
   if (turns.some(([, e]) => e === 0)) return
   const now = await $.clock.now()
   turns = turns.filter(([, e]) => e === 0 || now - e < 86400000).concat([[now, 0]])
+  await update($, turnsAtom, () => turns)
 }
 
 async function ownTurnEnd($: any) {
   busy = false
   const now = await $.clock.now()
-  turns = turns.map(([s, e]) => [s, e === 0 ? now : e] as [number, number])
+  turns = (await read($, turnsAtom)).map(([s, e]) => [s, e === 0 ? now : e] as [number, number])
+  await update($, turnsAtom, () => turns)
 }
 
 async function scanTranscript($: any, now: number) {
@@ -157,6 +161,9 @@ async function tick($: any) {
     if (!newSid || !tp) return
     if (newSid !== sid || tp !== transcript) await rebase($, newSid, tp)
 
+    // module variables restart on a hot reload; the turn list lives in $.state
+    turns = await read($, turnsAtom)
+    busy = turns.some(([, e]) => e === 0)
     const otherStarted = await others($, now)
     await scanTranscript($, now)
 
@@ -194,6 +201,14 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     if (!(e as any).agentId) await ownTurnEnd($)
+    return next(e)
+  })
+
+  // the engine's own word on whether a turn runs; raised again when this copy
+  // loads or reloads while the session is busy, so a reload mid-turn is covered
+  on('session.state', async ($, e, next) => {
+    if (e.status === 'busy' && !busy) await ownTurnStart($)
+    else if (e.status === 'idle' && busy) await ownTurnEnd($)
     return next(e)
   })
 
