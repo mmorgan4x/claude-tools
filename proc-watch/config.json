@@ -1,0 +1,29 @@
+{
+  "graceSec": 60,
+  "sweepMin": 30,
+  "orphanMin": 30,
+  "hungGitMin": 10,
+  "orphanNames": [
+    "git",
+    "node",
+    "bash",
+    "sh",
+    "cmd",
+    "conhost",
+    "python",
+    "python3",
+    "nohup",
+    "pdftoppm",
+    "dotnet"
+  ],
+  "neverKill": [
+    "chrome",
+    "msedge",
+    "Code",
+    "WindowsTerminal",
+    "OpenConsole",
+    "explorer"
+  ],
+  "dryRun": false,
+  "notify": true
+}

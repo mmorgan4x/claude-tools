@@ -24,10 +24,11 @@ Built for Windows 11 and Claude Code. Logs never go in the repo: they are writte
 | Folder | What | Wired up by |
 |---|---|---|
 | [mods](mods) | the six above, plus budget (usage budgets with auto-resume; needs `usage/`) | `CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json`, or the install lines above |
-| [skills](skills) | budget, clip, idea, ultrathink, usage-history | links `~/.claude/skills/<name>` → here |
+| [skills](skills) | budget, clip, idea, procs, ultrathink, usage-history | links `~/.claude/skills/<name>` → here |
 | [statusline](statusline) | status line: folder, git, model, context, plan usage, last prompt, resume command (README: exit guard) | `statusLine` in settings, plus a UserPromptSubmit hook with `--record-prompt` |
 | [usage](usage) | plan-limit log and report, budget CLI | status line writes the log; launchers `~/.claude/usage/*.mjs` |
 | [hours](hours) | hour tracking from hooks, with charts | hooks → launcher `~/.claude/hours/hours.mjs` |
+| [proc-watch](proc-watch) | Claude Task Manager: WinUI tray app that tracks each session's processes in a job object and kills leftovers and orphans (`dryRun` in config.json to only log). Unsigned build is blocked by Smart App Control | `dotnet publish app -c Release -p:Platform=x64 -o bin`, then `install.ps1` (logon task ClaudeProcWatch); SessionStart hook `ensure.ps1` |
 | [watchdog](watchdog) | kills stuck or RAM-hungry long jobs, flags network outages | run by Claude for long jobs |
 | [screenshot](screenshot) | full-screen PNG for Claude to read | `shot.ps1 -Path <png>` |
 | [claude-rc](claude-rc) | tray app that keeps `claude remote-control` running; `rc-on-switch.ps1` restarts it after a claude-swap account switch | `ClaudeRC.ps1 install`; logon task "rc on switch" |
