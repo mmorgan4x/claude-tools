@@ -19,8 +19,8 @@ const DESCRIPTION = [
 // Context-size nudge: Claude can't see how big its context is, so it asked to compact far too
 // late (often at 650k+). After each main-loop request, read the context size from its usage; once
 // it passes NUDGE_AT, the next tool result carries a reminder, then again every NUDGE_STEP more.
-const NUDGE_AT = 150_000
-const NUDGE_STEP = 100_000
+const NUDGE_AT = 100_000
+const NUDGE_STEP = 50_000
 let ctxTokens = 0
 let nextNudge = NUDGE_AT
 
@@ -30,7 +30,7 @@ export const register: Register = on => {
     if (e.agentId !== undefined || !out.usage) return out
     const u = out.usage
     ctxTokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)
-    if (ctxTokens < NUDGE_AT - 30_000) nextNudge = NUDGE_AT // compacted or fresh: re-arm
+    if (ctxTokens < NUDGE_AT - 20_000) nextNudge = NUDGE_AT // compacted or fresh: re-arm
     return out
   })
 
