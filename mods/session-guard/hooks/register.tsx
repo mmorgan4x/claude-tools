@@ -15,6 +15,7 @@ const LIVE_MS = 20000 // a heartbeat older than this is a closed window
 const STALE_FILE_MS = 3600000 // heartbeat files older than this get deleted
 const IDLE_GRACE_MS = 5000 // replies stamped this close to our own turn are still ours
 const MAX_READ = 4 * 1024 * 1024
+const VERSION = 4 // bump on behaviour changes; shown in the heartbeat file
 
 const instanceId = atom({ plugin: 'session-guard', key: 'instanceId' } as const, '')
 const started = atom({ plugin: 'session-guard', key: 'started' } as const, 0)
@@ -54,6 +55,7 @@ let busy = false
 let turns: Array<[number, number]> = []
 let ticking = false
 let lastKind = ''
+let lastForeignUuid = ''
 let me = ''
 let myStart = 0
 let guardDir = ''
@@ -125,6 +127,7 @@ async function scanTranscript($: any, now: number) {
       if (!ts || isOwn(ts)) continue
       foreign += 1
       lastForeign = ts
+      lastForeignUuid = String(d.uuid)
     } catch {}
   }
 }
@@ -132,7 +135,7 @@ async function scanTranscript($: any, now: number) {
 async function others($: any, now: number): Promise<number> {
   // write our heartbeat, then look for live ones that aren't ours
   // kind/foreign/busy are for debugging: cat the file to see what this window shows
-  await $.fs.write(hbFile(), JSON.stringify({ t: now, started: myStart, kind: lastKind, foreign, busy })).catch(() => {})
+  await $.fs.write(hbFile(), JSON.stringify({ v: VERSION, t: now, started: myStart, kind: lastKind, foreign, busy, turns: turns.slice(-3), lastForeignUuid, lastForeignTs: lastForeign })).catch(() => {})
   const entries = await $.fs.list(guardDir).catch(() => [])
   let oldest = 0
   for (const f of entries) {
