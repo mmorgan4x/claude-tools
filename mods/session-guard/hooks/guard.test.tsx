@@ -36,9 +36,9 @@ function world(on: any, clock: any) {
   on('turn.start', () => ({ turnId: 't' }))
   on('turn.complete', () => ({ text: '' }))
   on('prompt.submit', (_: any, e: any) => ({ text: e.text }))
-  const reply = (uuid: string) => {
+  const reply = (uuid: string, at?: number) => {
     const f = files.get(norm(TP))!
-    put(TP, f.text + JSON.stringify({ type: 'assistant', uuid, timestamp: new Date(clock.now()).toISOString(), message: { model: 'm' } }) + '\n')
+    put(TP, f.text + JSON.stringify({ type: 'assistant', uuid, timestamp: new Date(at ?? clock.now()).toISOString(), message: { model: 'm' } }) + '\n')
   }
   const otherWindow = (started: number) => put(`${DIR}/other.json`, JSON.stringify({ t: clock.now(), started }))
   return { files, state, reply, otherWindow, info: () => state.get('info') as any }
@@ -106,4 +106,19 @@ test('the band draws the warning on every surface', async ($, on) => {
     expect(t).toBeTruthy()
     await ui.unmount()
   }
+})
+
+test('a reply written during our own turn but read late still counts as ours', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-12-28T19:00:00Z') })
+  const w = world(on, clock)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
+  await clock.advance(5_000)
+  await $.turn.start({ text: 'hi', turnId: 't' } as any)
+  await clock.advance(1_000)
+  const stamped = clock.now()
+  await $.turn.complete(end)
+  await clock.advance(20_000)
+  w.reply('own-late', stamped) // stamped mid-turn, reaches the file (or is read) late
+  await clock.advance(10_000)
+  expect(w.info() ?? null).toBe(null)
 })

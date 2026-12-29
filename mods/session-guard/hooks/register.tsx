@@ -13,7 +13,7 @@ import type { GuardInfo } from '../types'
 const TICK_MS = 5000
 const LIVE_MS = 20000 // a heartbeat older than this is a closed window
 const STALE_FILE_MS = 3600000 // heartbeat files older than this get deleted
-const IDLE_GRACE_MS = 5000 // writes this soon after our own turn are still ours
+const IDLE_GRACE_MS = 5000 // replies stamped this close to our own turn are still ours
 const MAX_READ = 4 * 1024 * 1024
 
 const instanceId = atom({ plugin: 'session-guard', key: 'instanceId' } as const, '')
@@ -48,7 +48,9 @@ let foreign = 0
 let lastForeign = 0
 let sawOther = false // ever saw another window's heartbeat for this session
 let busy = false
-let lastTurnEnd = 0
+// this window's own turns as [start, end] (end 0 while running), by clock time;
+// a reply is ours if its timestamp falls in one (plus grace), whenever we read it
+let turns: Array<[number, number]> = []
 let ticking = false
 let lastKind = ''
 let me = ''
@@ -82,26 +84,43 @@ async function rebase($: any, newSid: string, tp: string) {
   sawOther = false
 }
 
+function isOwn(ts: number) {
+  return turns.some(([s, e]) => ts >= s - IDLE_GRACE_MS && (e === 0 || ts <= e + IDLE_GRACE_MS))
+}
+
+async function ownTurnStart($: any) {
+  busy = true
+  if (turns.some(([, e]) => e === 0)) return
+  const now = await $.clock.now()
+  turns = turns.filter(([, e]) => e === 0 || now - e < 86400000).concat([[now, 0]])
+}
+
+async function ownTurnEnd($: any) {
+  busy = false
+  const now = await $.clock.now()
+  turns = turns.map(([s, e]) => [s, e === 0 ? now : e] as [number, number])
+}
+
 async function scanTranscript($: any, now: number) {
   const size = await $.fs.stat(transcript).then((s: any) => s.size).catch(() => -1)
   if (size < 0) return
   if (size < seen) seen = size // truncated/rewritten: re-baseline
   if (size === seen) return
-  const idle = !busy && now - lastTurnEnd > IDLE_GRACE_MS
   const offset = Math.max(seen, size - MAX_READ)
   const text: string = await $.fs.read(transcript, { offset, length: size - offset }).catch(() => '')
   const end = text.lastIndexOf('\n')
   if (end < 0) return // no complete line yet
   seen = offset + bytes(text.slice(0, end + 1))
-  if (!idle) return
   for (const line of text.slice(0, end).split('\n')) {
     if (!line.includes('"assistant"')) continue
     try {
       const d = JSON.parse(line)
       if (d.type !== 'assistant' || !d.uuid || d.isSidechain) continue
       if (d.message?.model === '<synthetic>') continue
+      const ts = Date.parse(d.timestamp)
+      if (!ts || isOwn(ts)) continue
       foreign += 1
-      lastForeign = Date.parse(d.timestamp) || now
+      lastForeign = ts
     } catch {}
   }
 }
@@ -164,20 +183,17 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e, next) => {
-    busy = true
+    await ownTurnStart($)
     return next(e)
   })
 
   on('turn.start', async ($, e, next) => {
-    if (!e.agentId) busy = true
+    if (!e.agentId) await ownTurnStart($)
     return next(e)
   })
 
   on('turn.complete', async ($, e, next) => {
-    if (!(e as any).agentId) {
-      busy = false
-      lastTurnEnd = await $.clock.now()
-    }
+    if (!(e as any).agentId) await ownTurnEnd($)
     return next(e)
   })
 
