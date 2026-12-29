@@ -4,10 +4,12 @@
 // Line 1: ❯ last user prompt
 // Line 2: 📁 path | 🌿 branch ✓/● ↑↓ | 🤖 model (effort) | 🧠 CR: context remaining | 📋 todos | 📊 5h / 7d
 //         | cache | 💰 cost | PR | 🌳 worktree          /rc (right edge)
-// Line 3: Session: name (centred) … claude --resume <session id> (right edge)
+//         | ⚙ processes (this session + orphans, from proc-watch)
+// Line 3: ⏳ progress (first line of ~/.claude/progress/<session>.txt, if updated in the last 15 min)
+// Line 4: Session: name (centred) … claude --resume <session id> (right edge)
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, openSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CLAUDE_DIR, duration, readJson } from '../lib/common.mjs';
@@ -28,6 +30,8 @@ const DIR_MAX = 40;
 const EDGE_MARGIN = 0; // columns kept free at the right edge
 const TAIL_SPANS = [256 * 1024, 8 * 1024 * 1024]; // transcript bytes scanned for the last prompt
 const SEP = ' | ';
+const PROC_STALE_S = 120; // proc-watch state older than this shows "⚙ off"
+const PROGRESS_STALE_MS = 15 * 60 * 1000;
 
 const sgr = (code) => (s) => `\x1b[${code}m${s}\x1b[0m`;
 
@@ -245,6 +249,27 @@ function sessionName(transcript, sessionId) {
 }
 
 // Pending + in-progress items from the session's todo list (legacy store) or task list.
+// Processes owned by this session plus orphans, from the proc-watch watcher's state.json.
+// Red "⚙ off" when the watcher's data is missing or stale (it rewrites the file every few seconds).
+function procText(sessionId, now) {
+  const st = readJson(join(CLAUDE_DIR, 'proc-watch', 'state.json'));
+  if (!st?.updated || now - st.updated > PROC_STALE_S) return red('⚙ off');
+  const own = (st.sessions || []).find((s) => s.sessionId === sessionId)?.count ?? 0;
+  const orphans = (st.orphans || []).length;
+  return '⚙ ' + white(own) + (orphans ? ' ' + orange(`+${orphans} orphan${orphans === 1 ? '' : 's'}`) : '');
+}
+
+// First line of ~/.claude/progress/<session>.txt, written by long tasks; hidden once it goes quiet.
+function progressLine(sessionId) {
+  try {
+    const file = join(CLAUDE_DIR, 'progress', `${sessionId}.txt`);
+    if (Date.now() - statSync(file).mtimeMs > PROGRESS_STALE_MS) return '';
+    return readFileSync(file, 'utf8').split(/\r?\n/, 1)[0].trim();
+  } catch {
+    return '';
+  }
+}
+
 function openTodos(sessionId) {
   const root = CLAUDE_DIR;
   let items = [];
@@ -392,6 +417,7 @@ function render(data) {
       cost > 0 && { pri: 3, text: '💰 ' + white(`$${cost.toFixed(2)}`) },
       pr && { pri: 5, text: pr },
       data.worktree?.name && { pri: 1, text: '🌳 ' + green(data.worktree.name) },
+      data.session_id && { pri: 2, text: procText(data.session_id, now) },
     ],
     room,
   );
@@ -412,6 +438,11 @@ function render(data) {
         ? `\x1b[${style.bg};${style.pointer}m❯ \x1b[${style.text}m${shown}${fill}\x1b[0m`
         : `${magenta('❯')} ${dim(shown)}`,
     );
+  }
+  const progress = data.session_id ? progressLine(data.session_id) : '';
+  if (progress) {
+    const p = [...progress];
+    lines.push('⏳ ' + white(p.length > max - 3 ? p.slice(0, max - 4).join('') + '…' : progress));
   }
   // Resume command goes below the status line.
   // Session name centred, resume command at the right edge; the name moves left if they would touch.
