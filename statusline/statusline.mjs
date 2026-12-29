@@ -3,7 +3,7 @@
 // Layout and colours follow Paul Robello's statusline.sh, plus extras at the end of the status line.
 // Line 1: ❯ last user prompt
 // Line 2: 📁 path | 🌿 branch ✓/● ↑↓ | 🤖 model (effort) | 🧠 CR: context remaining | 📋 todos | 📊 5h / 7d
-//         | cache | 💰 cost | +added −removed | PR | 🌳 worktree          /rc (right edge)
+//         | cache | 💰 cost | PR | 🌳 worktree          /rc (right edge)
 // Line 3: Session: name (centred) … claude --resume <session id> (right edge)
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -370,7 +370,6 @@ function render(data) {
     cacheText = cache.warm && ttl > 0 ? `cache ${green('●')} ${duration(ttl)}` : `cache ${dim('○ cold')}`;
   }
   const cost = data.cost?.total_cost_usd;
-  const added = data.cost?.total_lines_added, removed = data.cost?.total_lines_removed;
   const pr = data.pr?.number
     ? `PR ${data.pr.url ? link(data.pr.url, `#${data.pr.number}`) : `#${data.pr.number}`}` +
       (data.pr.review_state ? dim(` ${data.pr.review_state}`) : '')
@@ -391,7 +390,6 @@ function render(data) {
       rates.length && { pri: 7, text: '📊 ' + rates.join(' ') },
       cacheText && { pri: 4, text: cacheText },
       cost > 0 && { pri: 3, text: '💰 ' + white(`$${cost.toFixed(2)}`) },
-      (added || removed) && { pri: 2, text: `${green('+' + (added || 0))} ${red('−' + (removed || 0))}` },
       pr && { pri: 5, text: pr },
       data.worktree?.name && { pri: 1, text: '🌳 ' + green(data.worktree.name) },
     ],
