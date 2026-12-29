@@ -33,6 +33,11 @@
       "name": "session-ids",
       "source": "./mods/session-ids",
       "description": "SendMessage by session ID as well as name; ListAgents shows IDs"
+    },
+    {
+      "name": "statusline",
+      "source": "./mods/statusline",
+      "description": "Status line: last prompt, folder, git, model, context, usage, cost, progress, session name; logs 5h/7d usage"
     }
   ]
 }

@@ -1,0 +1,1 @@
+{ "name": "statusline", "version": "0.1.0", "description": "Status line: last prompt, folder, git, model, context left, todos, 5h/7d usage, cache, cost, processes, progress and session name. Logs 5h/7d usage.", "types": "./types/index.d.ts" }
