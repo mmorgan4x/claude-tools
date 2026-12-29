@@ -322,9 +322,9 @@ function rateText(label, win, now) {
   return colour(`${label}: ${pct}%`) + (left > 0 ? dim(` (${duration(left)})`) : '');
 }
 
-// Session name as a labelled title: "Session: check overage status".
+// Session name as a labelled title: "Session: check-overage-status" (name shown as-is).
 const title = (name) =>
-  dim('Session: ') + magenta(name.replace(/[-_]+/g, ' '));
+  dim('Session: ') + magenta(name);
 
 function render(data) {
   const now = Math.floor(Date.now() / 1000);
