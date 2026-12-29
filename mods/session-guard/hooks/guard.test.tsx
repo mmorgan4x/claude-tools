@@ -76,7 +76,7 @@ test('replies while idle with no heartbeat seen are "offbranch"', async ($, on) 
   const clock = mock.clock(on, { now: Date.parse('2026-12-28T19:00:00Z') })
   const w = world(on, clock)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
-  await clock.advance(5_000)
+  await clock.advance(10_000)
   w.reply('c1')
   await clock.advance(5_000)
   expect(w.info()?.kind).toBe('offbranch')
@@ -87,7 +87,8 @@ test('a window that closed after writing gives "closed"', async ($, on) => {
   const w = world(on, clock)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
   w.otherWindow(clock.now())
-  await clock.advance(5_000)
+  await clock.advance(10_000)
+  w.otherWindow(clock.now())
   w.reply('d1')
   await clock.advance(30_000) // heartbeat now stale
   expect(w.info()?.kind).toBe('closed')
@@ -131,6 +132,21 @@ test('a reload mid-turn: the engine says busy, so our replies stay ours', async 
   await $.session.state({ status: 'busy' } as any) // what a reload mid-turn raises
   await clock.advance(5_000)
   w.reply('mine-after-reload')
+  await clock.advance(10_000)
+  expect(w.info() ?? null).toBe(null)
+})
+
+test('a long reply stamped before a mid-turn reload is still ours', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-12-28T19:00:00Z') })
+  const w = world(on, clock)
+  on('session.state', (_: any, e: any) => ({ status: e.status }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
+  await clock.advance(10_000)
+  const requestStarted = clock.now()
+  await clock.advance(10_000)
+  await $.session.state({ status: 'busy' } as any) // reload lands while the reply streams
+  await clock.advance(5_000)
+  w.reply('long-thinking', requestStarted) // written now, stamped 15 s ago
   await clock.advance(10_000)
   expect(w.info() ?? null).toBe(null)
 })

@@ -15,7 +15,7 @@ const LIVE_MS = 20000 // a heartbeat older than this is a closed window
 const STALE_FILE_MS = 3600000 // heartbeat files older than this get deleted
 const IDLE_GRACE_MS = 5000 // replies stamped this close to our own turn are still ours
 const MAX_READ = 4 * 1024 * 1024
-const VERSION = 4 // bump on behaviour changes; shown in the heartbeat file
+const VERSION = 5 // bump on behaviour changes; shown in the heartbeat file
 
 const instanceId = atom({ plugin: 'session-guard', key: 'instanceId' } as const, '')
 const started = atom({ plugin: 'session-guard', key: 'started' } as const, 0)
@@ -56,6 +56,7 @@ let turns: Array<[number, number]> = []
 let ticking = false
 let lastKind = ''
 let lastForeignUuid = ''
+let loadedAt = 0 // when this copy started watching this transcript
 let me = ''
 let myStart = 0
 let guardDir = ''
@@ -84,11 +85,18 @@ async function rebase($: any, newSid: string, tp: string) {
   seen = await $.fs.stat(tp).then((s: any) => s.size).catch(() => 0)
   foreign = 0
   lastForeign = 0
+  loadedAt = await $.clock.now()
   sawOther = false
 }
 
-function isOwn(ts: number) {
-  return turns.some(([s, e]) => ts >= s - IDLE_GRACE_MS && (e === 0 || ts <= e + IDLE_GRACE_MS))
+// Another window's reply: read while this window is idle AND stamped after this
+// window's last turn ended (or after this copy loaded). A reply's timestamp is when
+// its request started and it can reach the file well after, so our own late
+// writes always carry a time inside our turn and never pass this.
+function isForeign(ts: number) {
+  if (busy) return false
+  const lastEnd = turns.reduce((m, [, e]) => Math.max(m, e), loadedAt)
+  return ts > lastEnd + IDLE_GRACE_MS
 }
 
 async function ownTurnStart($: any) {
@@ -124,7 +132,7 @@ async function scanTranscript($: any, now: number) {
       if (d.type !== 'assistant' || !d.uuid || d.isSidechain) continue
       if (d.message?.model === '<synthetic>') continue
       const ts = Date.parse(d.timestamp)
-      if (!ts || isOwn(ts)) continue
+      if (!ts || !isForeign(ts)) continue
       foreign += 1
       lastForeign = ts
       lastForeignUuid = String(d.uuid)
