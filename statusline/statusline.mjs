@@ -253,10 +253,10 @@ function sessionName(transcript, sessionId) {
 // Red "⚙ off" when the watcher's data is missing or stale (it rewrites the file every few seconds).
 function procText(sessionId, now) {
   const st = readJson(join(CLAUDE_DIR, 'proc-watch', 'state.json'));
-  if (!st?.updated || now - st.updated > PROC_STALE_S) return red('⚙ off');
+  if (!st?.updated || now - st.updated > PROC_STALE_S) return red('⚙  off');
   const own = (st.sessions || []).find((s) => s.sessionId === sessionId)?.count ?? 0;
   const orphans = (st.orphans || []).length;
-  return '⚙ ' + white(own) + (orphans ? ' ' + orange(`+${orphans} orphan${orphans === 1 ? '' : 's'}`) : '');
+  return '⚙  ' + white(own) + (orphans ? ' ' + orange(`+${orphans} orphan${orphans === 1 ? '' : 's'}`) : '');
 }
 
 // First line of ~/.claude/progress/<session>.txt, written by long tasks; hidden once it goes quiet.
