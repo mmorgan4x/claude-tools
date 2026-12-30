@@ -21,7 +21,7 @@ Install: `/plugin install statusline --marketplace mmorgan4x/claude-tools`, then
   main/master). Event bursts coalesce into one tick.
 - 🤖 model `(effort)` from `turn.step` (seeded from `CLAUDE_CODE_EFFORT_LEVEL` / `effortLevel`), `· fast` after `/fast`
   says on (no API reads fast mode, so it starts off), `· agent` from `--agent`. PR from `gh`, 🌳 from
-  `.claude/worktrees/<name>` or a linked worktree. Session name from `~/.claude/sessions/<pid>.json` (`/rename`, `--name`).
+  `.claude/worktrees/<name>` or a linked worktree. Session name from `~/.claude/sessions/<pid>.json` (`/rename`, `--name` or the auto title).
 - ⚙: this session's processes and orphans from proc-watch's `~/.claude/proc-watch/state.json`; hidden when that file
   doesn't exist, red `⚙ off` when it is over 2 minutes old.
 - ⏳: first line of `~/.claude/progress/<session id>.txt`; hidden after 15 minutes without an update.

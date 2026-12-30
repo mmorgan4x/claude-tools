@@ -255,7 +255,7 @@ async function userMessageStyle($: any): Promise<View['style']> {
 }
 
 // Undocumented: ~/.claude/sessions/<pid>.json is the live-session registry: an active /remote-control bridge
-// (bridgeSessionId) and the session's name (nameSource "user" = set with /rename or --name, as the old status line showed).
+// (bridgeSessionId) and the session's name.
 async function refreshSessionEntry($: any) {
   let latest: any = null
   try {
@@ -267,7 +267,7 @@ async function refreshSessionEntry($: any) {
     }
   } catch {}
   cached.badge = latest?.bridgeSessionId ? link(`https://claude.ai/code/${latest.bridgeSessionId}`, green('/rc')) : ''
-  cached.name = latest?.nameSource === 'user' && latest.name ? String(latest.name) : ''
+  cached.name = latest?.name ? String(latest.name) : '' // any source: /rename, --name, auto title or folder-derived
 }
 
 // Worktree name: a folder under .claude/worktrees, or a linked worktree (its top folder's .git is a file pointing
