@@ -527,11 +527,12 @@ export function layout(v: View, columns: number, maxRows: number): string {
   let sessionRow = ''
   if (v.sessionId) {
     const label = v.name ? dim('Session: ') + magenta(v.name) : ''
-    const resume = dim(`claude --resume ${v.sessionId}`) + (v.version ? dim(`  v${v.version}`) : '')
+    const resume = dim(`claude --resume ${v.sessionId}`)
+    const ver = v.version ? `v${v.version}` : '' // flush left, under the folder
     const space = max - width(resume) - 2 - width(label)
-    const pad = Math.max(0, Math.min(Math.floor((max - width(label)) / 2), space))
+    const pad = Math.max(ver ? ver.length + 2 : 0, Math.min(Math.floor((max - width(label)) / 2), space))
     // Leading whitespace is trimmed when drawn, so the padding starts with a blank Braille cell (U+2800).
-    sessionRow = (pad ? '⠀' + ' '.repeat(pad - 1) : '') + label +
+    sessionRow = (ver ? dim(ver) + ' '.repeat(pad - ver.length) : pad ? '⠀' + ' '.repeat(pad - 1) : '') + label +
       ' '.repeat(Math.max(2, max - pad - width(label) - width(resume))) + resume
   }
   // Short on rows: keep the status line, then progress, then the prompt, then the session row.

@@ -102,7 +102,7 @@ test('draws folder, git, model, context left, usage, cost, progress and resume',
   expect(rows[1]).toContain('⚙  3 +1 orphan')
   expect(rows[2]).toMatch(/^⏳ build ███░░ 60% \(3\/5\) (2:05\sPM|14:05)$/)
   expect(rows[3]).toContain(`claude --resume ${SID}`)
-  expect(rows[3]).toMatch(/claude --resume \S+  v9\.9\.9$/)
+  expect(rows[3]).toMatch(/^\S*v9\.9\.9\S*\s+\S*Session:/)
   expect(rows[3]).toContain('Session: my work')
   expect(w.gitRuns()).toBeLessThan(3)
   expect(w.ghRuns()).toBe(1)
