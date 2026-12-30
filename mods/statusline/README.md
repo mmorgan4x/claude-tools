@@ -12,15 +12,8 @@ The [status line](../../statusline) as a mod: no Node process per redraw and no 
 Install: `/plugin install statusline --marketplace mmorgan4x/claude-tools`, then remove any `statusLine` entry and the
 `statusline.mjs --record-prompt` hook from `~/.claude/settings.json` (the mod replaces both).
 
-Optional, flush left: Claude Code insets the status line 2 columns, and only the setting's `padding` moves it. To line it
-up with the chat's `❯` rows, add a no-op command for the padding alone (the mod still draws everything; Claude Code
-starts the command on each update):
-
-```json
-"statusLine": { "type": "command", "command": "cmd /c exit 0", "padding": -2 }
-```
-
-Use `true` instead of `cmd /c exit 0` on macOS or Linux.
+Claude Code draws the status line 2 columns in. Neither a negative `padding` setting nor a negative margin moves it
+left: both only clip its first columns.
 
 - Data is gathered on a 5 s tick into `$.state`; the render hook only lays it out (memoized per width/rows) for the
   footer (4 rows at most; when short it keeps the status line, then ⏳, the prompt, the session row). A tick that
