@@ -67,6 +67,7 @@ let dataDir = ''
 let sid = ''
 let transcript = ''
 let agentType = ''
+let version = '' // this mod's, from plugin.json, drawn dim after the resume command
 let effort = '' // from turn.step (the main loop's requests); seeded from CLAUDE_CODE_EFFORT_LEVEL / settings effortLevel
 let lastCwd = ''
 let lastModel = ''
@@ -105,6 +106,7 @@ async function init($: any) {
   if (!sid && transcript) sid = transcript.split(/[\\/]/).pop()!.replace(/\.jsonl$/, '')
   sid = sid.replace(/[^\w-]/g, '')
   try { agentType = (await $.session.info()).agentType || '' } catch {}
+  try { version = String(JSON.parse(String(await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`))).version ?? '') } catch {}
   const envEffort = String((await $.env.get('CLAUDE_CODE_EFFORT_LEVEL').catch(() => '')) ?? '')
   if (envEffort && !/^(unset|auto)$/i.test(envEffort)) effort ||= envEffort
   else effort ||= String((await readJson($, `${claudeDir}/settings.json`))?.effortLevel ?? '')
@@ -484,7 +486,7 @@ async function tick($: any) {
 
     const next: View = {
       prompt: prompt.text, segments, badge: cached.badge, progress: String(progress ?? ''),
-      name: cached.name, sessionId: sid, style: cached.style,
+      name: cached.name, sessionId: sid, version, style: cached.style,
     }
     // Only a change redraws: an idle session's view is mostly the same tick after tick.
     const json = JSON.stringify(next)
@@ -525,7 +527,7 @@ export function layout(v: View, columns: number, maxRows: number): string {
   let sessionRow = ''
   if (v.sessionId) {
     const label = v.name ? dim('Session: ') + magenta(v.name) : ''
-    const resume = dim(`claude --resume ${v.sessionId}`)
+    const resume = dim(`claude --resume ${v.sessionId}`) + (v.version ? dim(`  v${v.version}`) : '')
     const space = max - width(resume) - 2 - width(label)
     const pad = Math.max(0, Math.min(Math.floor((max - width(label)) / 2), space))
     // Leading whitespace is trimmed when drawn, so the padding starts with a blank Braille cell (U+2800).

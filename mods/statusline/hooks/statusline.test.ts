@@ -37,10 +37,12 @@ function world(on: any, files: Record<string, string> = {}, o: Opts = {}) {
   })
   on('fs.exists', (_: any, e: any) => ({ value: fs.has(norm(e.path)) || norm(e.path).endsWith('/onedrive') }))
   on('fs.stat', (_: any, e: any) => {
+    if (norm(e.path).endsWith('/statusline/.claude-plugin/plugin.json')) return { value: JSON.stringify({ version: '9.9.9' }) }
     const f = fs.get(norm(e.path)); if (!f) throw new Error('ENOENT')
     return { value: { kind: 'file', size: f.text.length, mtimeMs: f.mtimeMs, isLink: false, version: f.version } }
   })
   on('fs.read', (_: any, e: any) => {
+    if (norm(e.path).endsWith('/statusline/.claude-plugin/plugin.json')) return { value: JSON.stringify({ version: '9.9.9' }) }
     const f = fs.get(norm(e.path)); if (!f) throw new Error('ENOENT')
     const off = e.offset ?? 0
     return { value: f.text.slice(off, e.length != null ? off + e.length : undefined) }
@@ -100,6 +102,7 @@ test('draws folder, git, model, context left, usage, cost, progress and resume',
   expect(rows[1]).toContain('⚙  3 +1 orphan')
   expect(rows[2]).toMatch(/^⏳ build ███░░ 60% \(3\/5\) (2:05\sPM|14:05)$/)
   expect(rows[3]).toContain(`claude --resume ${SID}`)
+  expect(rows[3]).toMatch(/claude --resume \S+  v9\.9\.9$/)
   expect(rows[3]).toContain('Session: my work')
   expect(w.gitRuns()).toBeLessThan(3)
   expect(w.ghRuns()).toBe(1)

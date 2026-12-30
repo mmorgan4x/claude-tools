@@ -8,6 +8,8 @@ export type View = {
   progress: string
   name: string
   sessionId: string
+  /** this mod's version (plugin.json), drawn dim after the resume command */
+  version?: string
   /** SGR parameters of a user message in the active custom theme, or null. */
   style: { bg: string; text: string; pointer: string } | null
 }
