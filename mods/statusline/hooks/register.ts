@@ -15,7 +15,7 @@ import type { Segment, View } from '../types'
 const view = atom({ plugin: 'statusline', key: 'view' } as const, null)
 const fastMode = atom({ plugin: 'statusline', key: 'fast' } as const, null)
 
-const INSET = 2 // footer inset the old "padding": -2 cancelled
+const INSET = 1 // columns the footer insets the status line by: -2 clipped the ❯, so the inset is 1
 const TICK_MS = 5000
 const GIT_TIMEOUT_MS = 1500
 const CTX_WARN_LEFT = 25
