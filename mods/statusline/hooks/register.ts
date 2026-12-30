@@ -15,6 +15,7 @@ import type { Segment, View } from '../types'
 const view = atom({ plugin: 'statusline', key: 'view' } as const, null)
 const fastMode = atom({ plugin: 'statusline', key: 'fast' } as const, null)
 
+const INSET = 2 // footer inset the old "padding": -2 cancelled
 const TICK_MS = 5000
 const GIT_TIMEOUT_MS = 1500
 const CTX_WARN_LEFT = 25
@@ -599,6 +600,9 @@ export const register: Register = (on) => {
     if (memo.json !== lastViewJson || memo.columns !== e.props.columns || memo.rows !== rows) {
       memo = { json: lastViewJson, columns: e.props.columns, rows, text: layout(v, e.props.columns, rows) }
     }
-    return next({ ...e, props: { ...e.props, text: memo.text } })
+    // The old command status line ran with "padding": -2, flush with the chat's ❯ rows; the mod has
+    // no setting, so it pulls its rows left by the footer's 2-column inset itself.
+    const drawn = await next({ ...e, props: { ...e.props, text: memo.text } })
+    return { type: 'Box', props: { marginLeft: -INSET, flexDirection: 'column' }, children: [drawn] }
   })
 }
