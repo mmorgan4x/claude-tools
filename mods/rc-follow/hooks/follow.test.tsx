@@ -52,3 +52,21 @@ test('with remoteControlAtStartup every session reconnects', async ($, on) => {
   await clock.advance(15_000)
   expect(w.ran.filter(r => r.endsWith(':plugin')).length).toBe(1)
 })
+
+test('Claude in Chrome: after a switch, checks browsers and toasts a fix when none', async ($, on) => {
+  const clock = mock.clock(on, { now: 0 })
+  const w = world(on, clock)
+  let calls = 0
+  on('mcp.call', () => { calls++; return { value: { content: [{ type: 'text', text: 'No connected browsers' }] } } })
+  on('tool.call', () => ({ result: { content: [] } }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
+  await clock.advance(5_000)
+  w.switchTo('B') // chrome never used: nothing
+  await clock.advance(10_000)
+  expect(calls).toBe(0)
+  await $.tool.call({ tool: 'mcp__claude-in-chrome__tabs_context_mcp', input: {} } as any).catch(() => {})
+  w.switchTo('C')
+  await clock.advance(10_000)
+  expect(calls).toBe(1)
+  expect(w.ran.some(r => r.startsWith('toast:Claude in Chrome: no browser'))).toBe(true)
+})

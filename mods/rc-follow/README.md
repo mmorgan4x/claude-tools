@@ -6,6 +6,8 @@ How: every 5 s it stats `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`) 
 
 Your phone (app or claude.ai/code) has to be signed in to the account that is now active. Tip: app on one account, phone browser on the other.
 
+Claude in Chrome: in sessions that used a `claude-in-chrome` tool, after a switch it calls `list_connected_browsers` (which redials the server). If no browser answers, a toast says to sign the Chrome extension in to the new account, then `/mcp` > claude-in-chrome > Reconnect. The extension only pairs with the account Claude Code is on, and a mod can't sign it in.
+
 The `claude remote-control` server (rc server) is handled outside: [claude-rc/rc-on-switch.ps1](../../claude-rc/rc-on-switch.ps1) restarts it after a switch.
 
 Check: `claude plugin validate mods/rc-follow` and `claude plugin test mods/rc-follow`.

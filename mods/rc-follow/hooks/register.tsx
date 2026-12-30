@@ -13,6 +13,10 @@ const SETTLE_MS = 3000 // let the switch finish writing before reconnecting
 
 const rcOn = atom({ plugin: 'rc-follow', key: 'rcOn' } as const, false)
 const account = atom({ plugin: 'rc-follow', key: 'account' } as const, '')
+const chromeUsed = atom({ plugin: 'rc-follow', key: 'chromeUsed' } as const, false)
+const chromeAccount = atom({ plugin: 'rc-follow', key: 'chromeAccount' } as const, '')
+
+const CHROME = 'claude-in-chrome'
 
 let configFile = ''
 let lastMtime = 0
@@ -73,11 +77,34 @@ async function sessionTitle($: any): Promise<string> {
   return (custom || ai).replace(/\s+/g, ' ').trim().slice(0, 80)
 }
 
+// Claude in Chrome after a switch: the call redials the server; the extension
+// only pairs again when Chrome's claude.ai sign-in matches the new account,
+// which a mod can't do, so say what to do when no browser answers.
+async function chromeFollow($: any, now: string) {
+  if (!(await read($, chromeUsed))) return
+  const was = await read($, chromeAccount)
+  if (!was) return void (await update($, chromeAccount, () => now))
+  if (was === now) return
+  await update($, chromeAccount, () => now)
+  let text = ''
+  try {
+    const r: any = await $.mcp.call(CHROME, 'list_connected_browsers')
+    text = (r?.content ?? []).map((c: any) => c?.text ?? '').join(' ')
+    if (r?.isError) throw new Error(text)
+  } catch (err) {
+    text = 'error: ' + String(err)
+  }
+  if (/error|no (connected )?browsers|not connected|\[\]/i.test(text) || !text.trim())
+    $.ui.toast(`Claude in Chrome: no browser after switch. Sign the extension in to ${email || 'the new account'}, then /mcp > ${CHROME} > Reconnect`)
+  else $.ui.toast('Claude in Chrome reconnected')
+}
+
 async function tick($: any) {
   if (busy) return
   busy = true
   try {
     const now = await readAccount($)
+    if (now) await chromeFollow($, now).catch(() => {})
     if (!now || !(atStartup || (await read($, rcOn)))) return
     const was = await read($, account)
     if (!was) {
@@ -102,6 +129,15 @@ export const register: Register = on => {
     const r = await next(e)
     $.clock.every(TICK_MS, () => void tick($))
     return r
+  })
+
+  // remember that this session uses Claude in Chrome
+  on('tool.call', async ($, e, next) => {
+    if (String(e.tool).startsWith(`mcp__${CHROME}__`) && !(await read($, chromeUsed))) {
+      await update($, chromeUsed, () => true)
+      await update($, chromeAccount, () => current)
+    }
+    return next(e)
   })
 
   // the person (or the phone) starting Remote Control in this session
