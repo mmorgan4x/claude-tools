@@ -14,6 +14,8 @@ import type { Segment, View } from '../types'
 
 const view = atom({ plugin: 'statusline', key: 'view' } as const, null)
 const fastMode = atom({ plugin: 'statusline', key: 'fast' } as const, null)
+// Last effort the main loop sent: in $.state so a mod reload doesn't blank "(medium)" until the next request.
+const effortSeen = atom({ plugin: 'statusline', key: 'effort' } as const, '')
 
 const TICK_MS = 5000
 const GIT_TIMEOUT_MS = 1500
@@ -418,10 +420,11 @@ async function tick($: any) {
     await init($)
     const nowMs: number = await $.clock.now().catch(() => Date.now())
     const now = Math.floor(nowMs / 1000)
-    const [cwd, model, usage, isFast] = await Promise.all([
+    const [cwd, model, usage, isFast, seen] = await Promise.all([
       $.session.cwd().catch(() => ''), $.session.model().catch(() => ''), $.session.usage().catch(() => null),
-      read($, fastMode).catch(() => null),
+      read($, fastMode).catch(() => null), read($, effortSeen).catch(() => ''),
     ])
+    if (seen && !effort) effort = seen
     lastCwd = cwd
     lastModel = model
     // git: right after activity, else every GIT_IDLE_MS; never two at once. Not awaited: a changed result kicks a redraw.
@@ -579,7 +582,10 @@ export const register: Register = (on) => {
 
   // Effort in force for the main loop's requests (the old status line's "(high)").
   on('turn.step', async function* ($, e, next) {
-    if (e.agentId === undefined && e.effort != null && String(e.effort) !== effort) { effort = String(e.effort); kick($) }
+    if (e.agentId === undefined && e.effort != null && String(e.effort) !== effort) {
+      effort = String(e.effort); const v = effort
+      update($, effortSeen, () => v).catch(() => {}); kick($)
+    }
     return yield* next(e)
   })
 

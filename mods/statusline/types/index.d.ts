@@ -16,6 +16,6 @@ export type View = {
 
 declare module 'claude-code' {
   interface PluginState {
-    statusline: { view: View | null; fast: boolean | null }
+    statusline: { view: View | null; fast: boolean | null; effort: string }
   }
 }
