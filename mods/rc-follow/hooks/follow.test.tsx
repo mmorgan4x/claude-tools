@@ -57,7 +57,7 @@ test('Claude in Chrome: after a switch, checks browsers and toasts a fix when no
   const clock = mock.clock(on, { now: 0 })
   const w = world(on, clock)
   let calls = 0
-  on('mcp.call', () => { calls++; return { value: { content: [{ type: 'text', text: 'No connected browsers' }] } } })
+  on('mcp.call', () => { calls++; return { value: { content: [{ type: 'text', text: 'No connected browsers' }], isError: false } } })
   on('tool.call', () => ({ result: { content: [] } }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
   await clock.advance(5_000)

@@ -3,6 +3,7 @@
   "owner": {
     "name": "Matt Morgan"
   },
+  "description": "Matt Morgan's Claude Code mods: status line, usage budgets, self-compact, Remote Control follow, session guards and more",
   "plugins": [
     {
       "name": "replies-only",

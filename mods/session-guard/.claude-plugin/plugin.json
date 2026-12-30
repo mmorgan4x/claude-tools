@@ -1,1 +1,1 @@
-{ "name": "session-guard", "version": "0.1.0", "description": "Band above the prompt when this session is open in another window or another window moved the conversation past yours.", "types": "./types/index.d.ts" }
+{ "name": "session-guard", "version": "0.1.0", "description": "Band above the prompt when this session is open in another window or another window moved the conversation past yours.", "author": {"name": "Matt Morgan"}, "license": "MIT", "types": "./types/index.d.ts" }

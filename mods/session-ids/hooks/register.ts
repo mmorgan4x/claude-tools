@@ -35,9 +35,9 @@ export const register: Register = on => {
     const to = String((e as any).to ?? '').trim()
     const m = ID.exec(to)
     if (!m) return next(e)
-    const prefix = m[1].toLowerCase()
+    const prefix = (m[1] ?? '').toLowerCase()
     const hits = (await liveSessions($)).filter(s => s.sessionId.toLowerCase().startsWith(prefix))
-    if (hits.length === 1) return next({ ...e, to: hits[0].name } as any)
+    if (hits.length === 1) return next({ ...e, to: hits[0]!.name } as any)
     if (hits.length > 1) return { deny: `session-ids: ${to} matches ${hits.length} sessions (${hits.map(h => h.name).join(', ')}); give more of the ID or the name.` }
     return next(e) // not a live session ID: let SendMessage say so
   })
