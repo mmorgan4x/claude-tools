@@ -66,7 +66,6 @@ let dataDir = ''
 let sid = ''
 let transcript = ''
 let agentType = ''
-let probed = false // TEMP: one turn.step probe per load, to see what effort arrives
 let effort = '' // from turn.step (the main loop's requests); seeded from CLAUDE_CODE_EFFORT_LEVEL / settings effortLevel
 let lastCwd = ''
 let lastModel = ''
@@ -105,9 +104,7 @@ async function init($: any) {
   if (!sid && transcript) sid = transcript.split(/[\\/]/).pop()!.replace(/\.jsonl$/, '')
   sid = sid.replace(/[^\w-]/g, '')
   try { agentType = (await $.session.info()).agentType || '' } catch {}
-  // CLAUDE_EFFORT: the level in force, which Claude Code exports to hooks and Bash (and may carry itself).
   const envEffort = String((await $.env.get('CLAUDE_CODE_EFFORT_LEVEL').catch(() => '')) ?? '')
-    || String((await $.env.get('CLAUDE_EFFORT').catch(() => '')) ?? '')
   if (envEffort && !/^(unset|auto)$/i.test(envEffort)) effort ||= envEffort
   else effort ||= String((await readJson($, `${claudeDir}/settings.json`))?.effortLevel ?? '')
 }
@@ -568,7 +565,6 @@ export const register: Register = (on) => {
 
   // Effort in force for the main loop's requests (the old status line's "(high)").
   on('turn.step', async function* ($, e, next) {
-    if (!probed && dataDir) { probed = true; $.fs.write(`${dataDir}/statusline-step-probe.json`, JSON.stringify({ sid, effort: e.effort ?? null, agentId: e.agentId ?? null, had: effort })).catch(() => {}) }
     if (e.agentId === undefined && e.effort != null && String(e.effort) !== effort) { effort = String(e.effort); kick($) }
     return yield* next(e)
   })
