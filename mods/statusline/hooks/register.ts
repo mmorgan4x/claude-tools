@@ -1,7 +1,7 @@
 // Status line as a mod: a port of ../../../statusline/statusline.mjs (no Node, no settings.json entries).
 // Rows (up to 4, fewer when the footer has less room):
 //   ❯ last prompt (drawn like a user message)
-//   📁 folder | 🌿 branch ✓/● ↑↓ | 🤖 model | 🧠 CR: context left | 📋 todos | 📊 5h / 7d | cache | 💰 cost
+//   📁 folder | ⎇ branch ✓/● ↑↓ | 🤖 model | 🧠 CR: context left | 📋 todos | 📊 5h / 7d | cache | 💰 cost
 //     | ⚙ processes (proc-watch)                                             /rc (right edge)
 //   ⏳ progress (first line of ~/.claude/progress/<session>.txt, updated in the last 15 min)
 //   Session: name (centred) … claude --resume <session id> (right edge)
@@ -444,7 +444,7 @@ async function tick($: any) {
     const git = gitDir === cwd ? gitResult : null
     let gitText = ''
     if (git?.branch) {
-      gitText = cyan(`🌿 ${git.branch} ${git.dirty ? '●' : '✓'}`)
+      gitText = cyan(`⎇ ${git.branch} ${git.dirty ? '●' : '✓'}`)
       if (git.ahead) gitText += ' ' + green(`↑${git.ahead}`)
       if (git.behind) gitText += ' ' + red(`↓${git.behind}`)
     }

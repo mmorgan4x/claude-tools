@@ -4,7 +4,7 @@ The [status line](../../statusline) as a mod: no Node process per redraw and no 
 
 ```
 ❯ last prompt (styled like a user message)
-📁 folder | 🌿 branch ✓/● ↑↓ | 🤖 model | 🧠 CR: context left | 📋 todos | 📊 5h / 7d | cache | 💰 cost | ⚙ processes      /rc
+📁 folder | ⎇ branch ✓/● ↑↓ | 🤖 model | 🧠 CR: context left | 📋 todos | 📊 5h / 7d | cache | 💰 cost | ⚙ processes      /rc
 ⏳ progress line
             Session: name                                              claude --resume <session id>
 ```
