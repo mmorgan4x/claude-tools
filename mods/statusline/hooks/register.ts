@@ -444,7 +444,7 @@ async function tick($: any) {
     const git = gitDir === cwd ? gitResult : null
     let gitText = ''
     if (git?.branch) {
-      gitText = cyan(`⎇ ${git.branch} ${git.dirty ? '●' : '✓'}`)
+      gitText = cyan(`⎇  ${git.branch} ${git.dirty ? '●' : '✓'}`)
       if (git.ahead) gitText += ' ' + green(`↑${git.ahead}`)
       if (git.behind) gitText += ' ' + red(`↓${git.behind}`)
     }

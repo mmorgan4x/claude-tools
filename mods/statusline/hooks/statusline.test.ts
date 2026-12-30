@@ -92,7 +92,7 @@ test('draws folder, git, model, context left, usage, cost, progress and resume',
   const rows = text.split('\n')
   expect(rows[0]).toContain('❯ fix the thing')
   expect(rows[1]).toContain('📁 ~/proj')
-  expect(rows[1]).toContain('⎇ feature ● ↑2')
+  expect(rows[1]).toContain('⎇  feature ● ↑2')
   expect(rows[1]).toContain('🤖 Opus 5.5 (high) · reviewer')
   expect(rows[1]).toContain('PR #7 approved')
   expect(rows[1]).toContain('/rc')
