@@ -212,8 +212,19 @@ async function progressLine($: any, nowMs: number) {
   try {
     const file = `${claudeDir}/progress/${sid}.txt`
     if (nowMs - (await $.fs.stat(file)).mtimeMs > PROGRESS_STALE_MS) return ''
-    return (String(await $.fs.read(file)).split(/\r?\n/, 1)[0] ?? '').trim()
+    return localTimes((String(await $.fs.read(file)).split(/\r?\n/, 1)[0] ?? '').trim())
   } catch { return '' }
+}
+
+// Jobs write 24-hour "HH:MM"; show those clock times in the user's locale ("2:05 PM" in en-US).
+let timeFmt: Intl.DateTimeFormat | null | undefined
+function localTimes(line: string) {
+  return line.replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b(?!\s*[AaPp]\.?[Mm])(?!:\d)/g, (_m, h: string, mm: string) => {
+    if (timeFmt === undefined) { try { timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }) } catch { timeFmt = null } }
+    const H = Number(h)
+    if (timeFmt) return timeFmt.format(new Date(2000, 0, 1, H, Number(mm)))
+    return `${H % 12 || 12}:${mm} ${H < 12 ? 'AM' : 'PM'}`
+  })
 }
 
 async function openTodos($: any) {

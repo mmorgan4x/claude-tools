@@ -79,7 +79,7 @@ async function draw($: any, w: any, columns = 200, maxRows = 5) {
 test('draws folder, git, model, context left, usage, cost, progress and resume', async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   const w = world(on, {
-    [`${HOME}/.claude/progress/${SID}.txt`]: 'build ███░░ 60% (3/5)\nignored',
+    [`${HOME}/.claude/progress/${SID}.txt`]: 'build ███░░ 60% (3/5) 14:05\nignored',
     [`${HOME}/.claude/proc-watch/state.json`]: JSON.stringify({ updated: NOW / 1000, sessions: [{ sessionId: SID, count: 3 }], orphans: [{}] }),
     [`${HOME}/.claude/sessions/42.json`]: JSON.stringify({ sessionId: SID, name: 'my work', nameSource: 'user', bridgeSessionId: 'session_x', updatedAt: 1 }),
   }, { branch: 'feature', agentType: 'reviewer', effort: 'high' })
@@ -98,7 +98,7 @@ test('draws folder, git, model, context left, usage, cost, progress and resume',
   expect(rows[1]).toContain('5h: 43% (59m)')
   expect(rows[1]).toContain('💰 $1.50')
   expect(rows[1]).toContain('⚙  3 +1 orphan')
-  expect(rows[2]).toBe('⏳ build ███░░ 60% (3/5)')
+  expect(rows[2]).toMatch(/^⏳ build ███░░ 60% \(3\/5\) (2:05\sPM|14:05)$/)
   expect(rows[3]).toContain(`claude --resume ${SID}`)
   expect(rows[3]).toContain('Session: my work')
   expect(w.gitRuns()).toBeLessThan(3)
