@@ -113,8 +113,17 @@ async function init($: any) {
   else effort ||= String((await readJson($, `${claudeDir}/settings.json`))?.effortLevel ?? '')
 }
 
+// The TICK_MS loop. A hot reload (e.g. a cswap account switch) stops `every` and resets this flag, and
+// session.start doesn't fire again, so any hook that runs (render, kick) restarts it.
+let timerOn = false
+function ensureTimer($: any) {
+  if (timerOn) return
+  try { $.clock.every(TICK_MS, () => { tick($) }); timerOn = true } catch {}
+}
+
 // Runs fn after KICK_MS unless a run is already queued: many events in a burst make one tick.
 function kick($: any) {
+  ensureTimer($)
   if (kickTimer) return
   kickTimer = $.clock.after(KICK_MS, () => { kickTimer = null; tick($) })
 }
@@ -549,8 +558,8 @@ export function layout(v: View, columns: number, maxRows: number): string {
 export const register: Register = (on) => {
   on('session.start', async ($, e, next) => {
     const out = await next(e)
+    ensureTimer($)
     await tick($)
-    $.clock.every(TICK_MS, () => { tick($) })
     try { const u = await $.session.usage(); await record($, u, lastModel, lastCwd, await $.clock.now()) } catch {}
     return out
   })
@@ -602,6 +611,7 @@ export const register: Register = (on) => {
 
   let memo = { json: '', columns: 0, rows: 0, text: '' }
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    if (!timerOn) kick($)
     const v = await read($, view)
     if (!v) return next(e)
     const rows = Math.min(4, e.props.maxRows)
