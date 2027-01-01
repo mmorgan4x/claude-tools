@@ -36,7 +36,7 @@ test('reconnects Remote Control after the account changes, only if it was on', a
   await $.command.run({ command: 'remote-control', args: '', origin: { kind: 'composer' } } as any)
   await clock.advance(5_000)
   w.switchTo('C')
-  await clock.advance(15_000)
+  await clock.advance(20_000)
   expect(w.ran.filter(r => r.endsWith(':plugin')).length).toBe(1)
   await clock.advance(15_000) // no repeat while the account stays put
   expect(w.ran.filter(r => r.endsWith(':plugin')).length).toBe(1)
@@ -49,7 +49,7 @@ test('with remoteControlAtStartup every session reconnects', async ($, on) => {
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
   await clock.advance(5_000)
   w.switchTo('B')
-  await clock.advance(15_000)
+  await clock.advance(20_000)
   expect(w.ran.filter(r => r.endsWith(':plugin')).length).toBe(1)
 })
 

@@ -9,7 +9,7 @@ import type { Register } from 'claude-code'
 // ran /remote-control in them, or when remoteControlAtStartup is on.
 
 const TICK_MS = 5000
-const SETTLE_MS = 3000 // let the switch finish writing before reconnecting
+const SETTLE_MS = 12000 // Claude needs ~10 s to drop the old bridge; sooner lands on its "isn't connected" dialog
 
 const rcOn = atom({ plugin: 'rc-follow', key: 'rcOn' } as const, false)
 const account = atom({ plugin: 'rc-follow', key: 'account' } as const, '')
@@ -124,15 +124,27 @@ async function tick($: any) {
   }
 }
 
+// A hot reload (a cswap switch reloads mods) stops `every` and resets this flag, and
+// session.start doesn't fire again, so every hook below restarts the loop.
+let timerOn = false
+function ensureTimer($: any) {
+  if (timerOn) return
+  try { $.clock.every(TICK_MS, () => void tick($)); timerOn = true } catch {}
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const r = await next(e)
-    $.clock.every(TICK_MS, () => void tick($))
+    ensureTimer($)
     return r
   })
+  on('prompt.submit', async ($, e, next) => { ensureTimer($); return next(e) })
+  on('turn.complete', async ($, e, next) => { ensureTimer($); return next(e) })
+  on('session.measure', async ($, e, next) => { ensureTimer($); return next(e) })
 
   // remember that this session uses Claude in Chrome
   on('tool.call', async ($, e, next) => {
+    ensureTimer($)
     if (String(e.tool).startsWith(`mcp__${CHROME}__`) && !(await read($, chromeUsed))) {
       await update($, chromeUsed, () => true)
       await update($, chromeAccount, () => current)
