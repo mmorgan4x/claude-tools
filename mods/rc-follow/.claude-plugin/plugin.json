@@ -1,1 +1,1 @@
-{ "name": "rc-follow", "version": "0.1.1", "description": "Re-runs /remote-control after the logged-in account changes (e.g. cswap auto-switch), so the session shows up again on the phone.", "author": {"name": "Matt Morgan"}, "license": "MIT", "types": "./types/index.d.ts" }
+{ "name": "rc-follow", "version": "0.2.0", "description": "Re-runs /remote-control after the logged-in account changes (e.g. cswap auto-switch), so the session shows up again on the phone.", "author": {"name": "Matt Morgan"}, "license": "MIT", "types": "./types/index.d.ts" }

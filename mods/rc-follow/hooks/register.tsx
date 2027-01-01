@@ -127,9 +127,24 @@ async function tick($: any) {
 // A hot reload (a cswap switch reloads mods) stops `every` and resets this flag, and
 // session.start doesn't fire again, so every hook below restarts the loop.
 let timerOn = false
+let toolOn = false
 function ensureTimer($: any) {
+  if (!toolOn) { toolOn = true; registerTool($).catch(() => { toolOn = false }) }
   if (timerOn) return
   try { $.clock.every(TICK_MS, () => void tick($)); timerOn = true } catch {}
+}
+
+// remote_control: Claude turns Remote Control on when asked ("rc now"). Runs when the turn ends,
+// like a typed /remote-control, and marks the session so later account switches follow it.
+let rcQueued = false
+async function registerTool($: any) {
+  await $.tool.register({
+    name: 'remote_control',
+    description: 'Turn Remote Control on (or back on) for this session, as if the user typed /remote-control. ' +
+      'Use when the user or another of their sessions asks to "rc", reconnect Remote Control, or show this session on the phone. ' +
+      'It runs when this turn ends; end your turn after calling it.',
+    inputSchema: { type: 'object', properties: {} },
+  })
 }
 
 export const register: Register = on => {
@@ -138,8 +153,27 @@ export const register: Register = on => {
     ensureTimer($)
     return r
   })
+  on('tool.run', { tool: /^mcp__rc-follow__remote_control$/ }, async ($) => {
+    rcQueued = true
+    return { result: 'Remote Control queued: /remote-control runs when this turn ends. End your turn now.' }
+  })
   on('prompt.submit', async ($, e, next) => { ensureTimer($); return next(e) })
-  on('turn.complete', async ($, e, next) => { ensureTimer($); return next(e) })
+  on('turn.complete', async ($, e, next) => {
+    ensureTimer($)
+    const out = await next(e)
+    if (e.agentId !== undefined || !rcQueued) return out
+    rcQueued = false
+    if (e.isAborted) return out
+    $.clock.after(1000, async () => {
+      try {
+        await update($, rcOn, () => true)
+        if (current) await update($, account, () => current)
+        await $.command.run({ command: 'remote-control', args: await sessionTitle($) })
+        $.ui.toast('Remote Control on')
+      } catch (err) { $.ui.toast(`rc-follow: /remote-control failed (${String(err).slice(0, 120)})`) }
+    })
+    return out
+  })
   on('session.measure', async ($, e, next) => { ensureTimer($); return next(e) })
 
   // remember that this session uses Claude in Chrome

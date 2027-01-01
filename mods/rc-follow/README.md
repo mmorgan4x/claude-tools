@@ -11,3 +11,5 @@ Claude in Chrome: in sessions that used a `claude-in-chrome` tool, after a switc
 The `claude remote-control` server (rc server) is handled outside: [claude-rc/rc-on-switch.ps1](../../claude-rc/rc-on-switch.ps1) restarts it after a switch.
 
 Check: `claude plugin validate mods/rc-follow` and `claude plugin test mods/rc-follow`.
+
+On demand: the mod gives Claude a `remote_control` tool. Asked to "rc" (by you or another session), Claude calls it and `/remote-control` runs when the turn ends, with the session's name; later account switches then follow it too.
